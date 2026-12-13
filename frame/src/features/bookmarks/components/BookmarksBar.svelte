@@ -1,0 +1,167 @@
+<script lang="ts">
+  import { onMount, untrack } from "svelte";
+  import {
+    ArrowLeft01Icon,
+    Bookmark02Icon,
+    Folder01Icon,
+    Globe02Icon,
+  } from "@hugeicons/core-free-icons";
+  import { favicons } from "$domain/favicons";
+  import { settle } from "$domain/operations";
+  import { tabs } from "$domain/tabs";
+  import { uiCommands } from "$domain/ui-commands";
+  import { commands, type BookmarkView } from "$shared/ipc/bindings";
+  import * as m from "$shared/i18n/messages";
+  import FavIcon from "$shared/ui/FavIcon";
+  import Icon from "$shared/ui/Icon";
+  import { BookmarksSession, observeBookmarkWrites } from "../lib/bookmarks-session.svelte";
+
+  // The host keys this view by profile. A stale completion cannot navigate
+  // or replace the next profile's folder.
+  let { profile, manage }: { profile: string; manage: () => void } = $props();
+  const session = new BookmarksSession(untrack(() => profile));
+  const lifetime = new AbortController();
+  let failed = $state(false);
+  let pending = $state(false);
+  const limit = 40;
+  let previousCommand = untrack(() => uiCommands.uiCommand().seq);
+
+  onMount(() => {
+    const stop = observeBookmarkWrites((owner) => {
+      if (profile === owner) session.invalidate();
+    });
+    void session.open(null);
+    return () => {
+      stop();
+      session.stop();
+      lifetime.abort();
+    };
+  });
+
+  $effect(() => {
+    const command = uiCommands.uiCommand();
+    if (command.seq === previousCommand) return;
+    previousCommand = command.seq;
+    if (command.id.startsWith("bookmark.added=")) untrack(() => session.invalidate());
+  });
+
+  async function activate(item: BookmarkView, newTab: boolean) {
+    if (pending || tabs.profile()?.id !== profile || lifetime.signal.aborted) return;
+    failed = false;
+    if (item.url === null) {
+      await session.open(item.id);
+      return;
+    }
+    pending = true;
+    try {
+      const result = await settle(commands.browserOpenUrl(item.url, newTab), 5000, lifetime.signal);
+      failed = result.outcome === "failed" || result.outcome === "rejected";
+    } catch {
+      failed = true;
+    } finally {
+      pending = false;
+    }
+  }
+</script>
+
+<nav aria-label={m.bookmark_bar()} aria-busy={session.loading}>
+  <button type="button" title={m.tool_bookmarks()} aria-label={m.tool_bookmarks()} onclick={manage}>
+    <Icon icon={Bookmark02Icon} size={15} />
+  </button>
+  {#if session.folder !== null}
+    <button
+      type="button"
+      title={m.bookmarks_back()}
+      aria-label={m.bookmarks_back()}
+      onclick={() => void session.open(session.path.at(-2)?.id ?? null)}
+    >
+      <Icon icon={ArrowLeft01Icon} size={14} />
+      <span>{session.path.at(-1)?.title}</span>
+    </button>
+  {/if}
+  {#if failed}<span role="alert">{m.browser_nav_failed()}</span>{/if}
+  {#if session.error}
+    <button type="button" onclick={() => void session.open(session.folder)}>
+      {m.bookmarks_unavailable()} · {m.surface_retry()}
+    </button>
+  {:else if session.empty}
+    <span>{session.folder ? m.bookmarks_folder_empty() : m.bookmarks_empty()}</span>
+  {:else}
+    {#each session.items.slice(0, limit) as item (item.id)}
+      <button
+        type="button"
+        title={item.title}
+        disabled={session.loading || pending}
+        onclick={(event) => void activate(item, event.ctrlKey || event.metaKey)}
+        onauxclick={(event) => {
+          if (event.button !== 1 || item.url === null) return;
+          event.preventDefault();
+          void activate(item, true);
+        }}
+      >
+        {#if item.url === null}
+          <Icon icon={Folder01Icon} size={14} />
+        {:else}
+          {@const mark = favicons.mark(item.icon, item.url)}
+          <FavIcon
+            image={mark?.image ?? null}
+            tone={mark?.tone}
+            size={14}
+            lit
+            fallback={Globe02Icon}
+          />
+        {/if}
+        <span dir="auto">{item.title || item.url || m.bookmarks_location()}</span>
+      </button>
+    {/each}
+    {#if session.items.length > limit}
+      <button type="button" onclick={manage}
+        >{m.tool_bookmarks()} (+{session.items.length - limit})</button
+      >
+    {/if}
+  {/if}
+</nav>
+
+<style>
+  nav,
+  button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  nav {
+    block-size: 28px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    color: var(--color-label-secondary);
+    font-size: var(--text-label);
+    white-space: nowrap;
+  }
+
+  button {
+    flex: none;
+    block-size: 24px;
+    padding-inline: 8px;
+    border: 0;
+    border-radius: var(--radius-control-compact);
+    background: transparent;
+    color: inherit;
+    transition: background-color var(--motion-fast) var(--ease-out);
+  }
+
+  button:hover {
+    background: var(--row-hover);
+  }
+
+  span {
+    max-inline-size: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  [role="alert"] {
+    flex: none;
+    max-inline-size: none;
+  }
+</style>

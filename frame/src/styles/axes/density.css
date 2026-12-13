@@ -1,0 +1,25 @@
+:root[data-density="compact"] {
+  --row-page: 44px;
+  --row-sidebar: 30px;
+  --control-regular: 28px;
+}
+
+:root[data-corners="subtle"] {
+  --radius-inset: 4px;
+  --radius-row: 6px;
+  --radius-control-compact: 5px;
+  --radius-control: 7px;
+  --radius-control-large: 9px;
+  --radius-card: 10px;
+  --radius-panel: 12px;
+}
+
+:root[data-corners="square"] {
+  --radius-inset: 0px;
+  --radius-row: 0px;
+  --radius-control-compact: 0px;
+  --radius-control: 0px;
+  --radius-control-large: 0px;
+  --radius-card: 0px;
+  --radius-panel: 0px;
+}
