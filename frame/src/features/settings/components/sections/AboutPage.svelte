@@ -150,7 +150,12 @@
   <div class="identity">
     <span class="zephium-wordmark" role="img" aria-label="Zephium"></span>
     <p class="meta">
-      <span class="version">{about ? m.about_version({ version: about.version }) : ""}</span>
+      <span class="version">
+        {about ? m.about_version({ version: about.version }) : ""}
+        {#if import.meta.env.VITE_ZEPHIUM_COMMIT}
+          <code>{String(import.meta.env.VITE_ZEPHIUM_COMMIT).slice(0, 12)}</code>
+        {/if}
+      </span>
       {#if updatable && about}<Button
           size="compact"
           variant="ghost"

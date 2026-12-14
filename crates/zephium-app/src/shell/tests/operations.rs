@@ -1213,6 +1213,7 @@ fn sidebar_shape_slides_precede_layout() {
 fn a_hidden_sidebar_gives_the_page_the_window_and_comes_over_it_on_request() {
     let (mut shell, engine, screen) = setup();
     shell.handle(Command::Bootstrap);
+    shell.tab_preferences.horizontal_tabs = false;
     let id = active_id(&screen);
     navigate_and_commit(&mut shell, id, "hidden.example");
     let window = shell.windows.focused().unwrap().id;
@@ -1967,26 +1968,68 @@ fn a_tab_without_a_recorded_time_starts_its_clock_when_first_seen() {
 }
 
 #[test]
+fn horizontal_tabs_restore_full_width_after_a_vertical_peek() {
+    let store = Arc::new(FakeStore::default());
+    let (mut shell, engine, screen) = setup_with(store.clone());
+    shell.handle(Command::Bootstrap);
+    navigate_and_commit(&mut shell, active_id(&screen), "layout.example");
+    shell.handle(Command::SetAppSetting {
+        key: "ui.tab-layout".into(),
+        value: "vertical".into(),
+    });
+    assert!(shell.content_region().x > 0.0);
+    shell.handle(Command::SetSidebarHidden(true));
+    shell.handle(Command::PeekSidebar {
+        peek: true,
+        slide: false,
+    });
+    assert!(shell.windows.focused().unwrap().sidebar_peek);
+    shell.handle(Command::SetAppSetting {
+        key: "ui.tab-layout".into(),
+        value: "horizontal".into(),
+    });
+    assert!(!shell.windows.focused().unwrap().sidebar_peek);
+    engine.chrome_raises.lock().unwrap().clear();
+    shell.handle(Command::PeekSidebar {
+        peek: true,
+        slide: true,
+    });
+    for (width, height) in [(1280.0, 720.0), (1920.0, 1080.0), (2560.0, 1440.0)] {
+        shell.handle(Command::SetWindowSize(Size::new(width, height)));
+        let expected = Rect::new(0.0, 116.0, width, height - 116.0);
+        assert_eq!(shell.content_region(), expected);
+        let delivered = engine.layout_regions.lock().unwrap().last().copied();
+        assert_eq!(delivered, Some(Some(expected)));
+    }
+    assert!(engine.chrome_raises.lock().unwrap().is_empty());
+    drop(shell);
+    let (mut restored, _, _) = setup_with(store);
+    restored.handle(Command::Bootstrap);
+    assert_eq!(restored.content_region().x, 0.0);
+    assert_eq!(restored.content_region().y, 116.0);
+}
+
+#[test]
 fn horizontal_tabs_restore_the_bookmark_toggle_and_reject_failed_writes() {
     let store = Arc::new(FakeStore::default());
     let (mut shell, _, _) = setup_with(store.clone());
     shell.handle(Command::Bootstrap);
-    assert_eq!(shell.content_region().x, 8.0);
-    assert_eq!(shell.content_region().y, 132.0);
+    assert_eq!(shell.content_region().x, 0.0);
+    assert_eq!(shell.content_region().y, 116.0);
 
     let _ = shell.operation_run_command("bookmark.toggleBar");
-    assert_eq!(shell.content_region().y, 96.0);
+    assert_eq!(shell.content_region().y, 84.0);
     drop(shell);
     let (mut restored, _, _) = setup_with(store.clone());
     restored.handle(Command::Bootstrap);
-    assert_eq!(restored.content_region().y, 96.0);
+    assert_eq!(restored.content_region().y, 84.0);
 
     store
         .reject_settings
         .store(true, std::sync::atomic::Ordering::Release);
     let refused = restored.operation_run_command("bookmark.toggleBar");
     assert_eq!(refused.outcome, OperationOutcome::Rejected);
-    assert_eq!(restored.content_region().y, 96.0);
+    assert_eq!(restored.content_region().y, 84.0);
 }
 
 #[test]
@@ -2000,8 +2043,8 @@ fn horizontal_tabs_restore_and_only_valid_changes_move_the_page() {
     let (mut shell, _, _) = setup_with(store.clone());
     shell.handle(Command::Bootstrap);
     let top = shell.content_region().y;
-    assert_eq!(top, 132.0);
-    assert_eq!(shell.content_region().x, 8.0);
+    assert_eq!(top, 116.0);
+    assert_eq!(shell.content_region().x, 0.0);
     store
         .reject_settings
         .store(true, std::sync::atomic::Ordering::Release);
@@ -2014,7 +2057,7 @@ fn horizontal_tabs_restore_and_only_valid_changes_move_the_page() {
     store
         .reject_settings
         .store(false, std::sync::atomic::Ordering::Release);
-    for (value, expected) in [("diagonal", top), ("vertical", 88.0), ("horizontal", top)] {
+    for (value, expected) in [("diagonal", top), ("vertical", 84.0), ("horizontal", top)] {
         shell.handle(Command::SetAppSetting {
             key: "ui.tab-layout".into(),
             value: value.into(),

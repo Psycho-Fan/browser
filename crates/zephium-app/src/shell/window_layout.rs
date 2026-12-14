@@ -35,7 +35,11 @@ impl Shell {
         let Some(win) = self.windows.focused() else {
             return;
         };
-        if peek && (!win.metrics.sidebar_hidden || !self.window_visible) {
+        if peek
+            && (self.tab_preferences.horizontal_tabs
+                || !win.metrics.sidebar_hidden
+                || !self.window_visible)
+        {
             if win.sidebar_peek {
                 self.peek_sidebar(false, false);
             }
@@ -54,6 +58,9 @@ impl Shell {
     }
 
     pub(super) fn refresh_sidebar_peek(&self) {
+        if self.tab_preferences.horizontal_tabs {
+            return;
+        }
         if let Some(win) = self
             .windows
             .focused()

@@ -3221,6 +3221,7 @@
   "tab_audio_muted": "分頁已靜音",
   "tab_mute": "將分頁靜音",
   "tab_unmute": "取消分頁靜音",
+  "media_empty": "沒有正在播放的媒體",
   "media_player": "正在播放",
   "media_play": "播放",
   "media_pause": "暫停",

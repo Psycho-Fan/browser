@@ -123,7 +123,11 @@ pub fn compute(window: Size, mode: Mode, m: Metrics, content_present: bool) -> L
     }
 }
 
-/// Browser rows in logical pixels, including their bottom gutters.
+/// Logical pixels shared with the horizontal frame's grid tracks.
+const TAB_ROW: f64 = 40.0;
+const ADDRESS_ROW: f64 = 44.0;
+const BOOKMARK_ROW: f64 = 32.0;
+
 #[derive(Clone, Copy, Default)]
 pub struct TopBars {
     pub tabs: bool,
@@ -132,17 +136,18 @@ pub struct TopBars {
 
 impl TopBars {
     pub fn compute(self, window: Size, mode: Mode, mut m: Metrics, present: bool) -> Layout {
-        // The address row belongs to the stage in both orientations. A
-        // horizontal strip replaces the column, including its resize gap.
-        m.caption += 44.0;
+        // Native title controls share the first row in horizontal mode.
+        // Ignore the old rail's metrics even mid-resize or during a peek.
         if self.tabs {
             m.sidebar_width = 0.0;
+            m.padding = 0.0;
             m.gap = 0.0;
             m.sidebar_hidden = false;
-            m.caption += 44.0;
+            m.caption = TAB_ROW;
         }
+        m.caption += ADDRESS_ROW;
         if self.bookmarks {
-            m.caption += 36.0;
+            m.caption += BOOKMARK_ROW;
         }
         // Native children stay above full-width chrome, as for the Work pane.
         let mut layout = compute(window, mode, m, present);
@@ -266,7 +271,7 @@ mod tests {
         };
         let l = bars.compute(size, Mode::Sidebar, M, true);
         assert_eq!(l.chrome, Rect::new(0.0, 0.0, 1200.0, 800.0));
-        assert_eq!(l.content, Some(Rect::new(8.0, 96.0, 1184.0, 696.0)));
+        assert_eq!(l.content, Some(Rect::new(0.0, 84.0, 1200.0, 716.0)));
         assert_eq!(bars.compute(size, Mode::Sidebar, M, false).content, None);
         let tiny = bars.compute(Size::new(640.0, 40.0), Mode::Sidebar, M, true);
         assert_eq!(tiny.content.unwrap().height, 0.0);
@@ -275,7 +280,7 @@ mod tests {
             ..bars
         };
         let stacked = both.compute(size, Mode::Sidebar, M, true);
-        assert_eq!(stacked.content, Some(Rect::new(8.0, 132.0, 1184.0, 660.0)));
+        assert_eq!(stacked.content, Some(Rect::new(0.0, 116.0, 1200.0, 684.0)));
         let hidden = Metrics {
             sidebar_hidden: true,
             ..M
@@ -284,11 +289,21 @@ mod tests {
         let vertical = TopBars::default().compute(size, Mode::Sidebar, M, true);
         assert_eq!(vertical.content, Some(Rect::new(256.0, 52.0, 936.0, 740.0)));
         assert_eq!(vertical.chrome, stacked.chrome);
-        for width in [320.0, 799.5, 1920.0] {
-            let resized = both.compute(Size::new(width, 720.0), Mode::Sidebar, M, true);
-            let page = resized.content.unwrap();
-            assert_eq!(page.x + page.width, width - M.padding);
-            assert_eq!(page.y + page.height, 720.0 - M.padding);
+        for (width, height) in [
+            (320.0, 720.0),
+            (799.5, 600.5),
+            (1280.0, 720.0),
+            (1920.0, 1080.0),
+            (2560.0, 1440.0),
+        ] {
+            let win = Size::new(width, height);
+            for (rows, y) in [(bars, 84.0), (both, 116.0)] {
+                for metrics in [M, hidden, Metrics { caption: 32.0, ..M }] {
+                    let resized = rows.compute(win, Mode::Sidebar, metrics, true);
+                    assert_eq!(resized.chrome, Rect::new(0.0, 0.0, width, height));
+                    assert_eq!(resized.content, Some(Rect::new(0.0, y, width, height - y)));
+                }
+            }
         }
     }
 

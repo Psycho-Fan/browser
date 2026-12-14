@@ -117,17 +117,17 @@
     transition: opacity var(--motion-slow) var(--ease-smooth);
   }
 
-  :global(.browser-toolbar) .pins {
-    opacity: 1;
-    max-inline-size: 108px;
-  }
-
   .pins[data-pins-overflow] {
     flex: 0 1 auto;
     min-inline-size: 0;
     max-inline-size: 100%;
     overflow-x: auto;
     scrollbar-width: none;
+  }
+
+  :global(.browser-toolbar) .pins {
+    opacity: 1;
+    max-inline-size: 108px;
   }
 
   :global(.new-tab-slot > .new-tab:has(+ .pins[data-pins-overflow])) {

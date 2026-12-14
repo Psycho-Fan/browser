@@ -561,6 +561,7 @@ fn bootstrap_uses_the_latest_sidebar_geometry_published_before_window_creation()
 fn bootstrap_is_idempotent_across_chrome_reloads() {
     let (mut shell, engine, screen) = setup();
     shell.handle(Command::Bootstrap);
+    shell.tab_preferences.horizontal_tabs = false;
     let first = active_id(&screen);
     shell.handle(Command::Navigate {
         id: first,

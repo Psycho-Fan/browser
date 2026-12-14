@@ -3221,6 +3221,7 @@
   "tab_audio_muted": "Tab stummgeschaltet",
   "tab_mute": "Tab stummschalten",
   "tab_unmute": "Stummschaltung des Tabs aufheben",
+  "media_empty": "Keine aktive Wiedergabe",
   "media_player": "Wiedergabe",
   "media_play": "Abspielen",
   "media_pause": "Pause",

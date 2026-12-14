@@ -72,6 +72,18 @@ test("three pins fit beside New tab at the minimum expanded sidebar width", asyn
   }
 });
 
+test("toolbar pins keep a bounded scroll area beside the URL", async () => {
+  native.actions = ["a", "b", "c", "d", "e", "f"].map(action);
+  native.pinned = ["a", "b", "c", "d", "e", "f"];
+  const screen = await render(PinnedExtensions);
+  screen.container.classList.add("browser-toolbar");
+  screen.container.style.cssText = "display:flex;inline-size:1280px";
+  const row = screen.container.querySelector<HTMLElement>(".pins")!;
+  expect(row.clientWidth).toBeGreaterThan(0);
+  expect(row.clientWidth).toBeLessThanOrEqual(108);
+  expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+});
+
 test("a vertical wheel reveals a hidden pin and the pin can be invoked", async () => {
   native.actions = ["a", "b", "c", "d", "e", "f", "g"].map(action);
   native.pinned = ["a", "c", "d", "e", "f", "g"];

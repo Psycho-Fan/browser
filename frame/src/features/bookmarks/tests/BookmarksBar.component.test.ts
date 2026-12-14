@@ -43,3 +43,30 @@ test("opens folders and middle-clicks a stored link in a new tab", async () => {
   await expect.poll(() => native.open.mock.calls.length).toBe(1);
   expect(native.open).toHaveBeenCalledWith("https://example.org/", true);
 });
+
+test("clipped bookmarks keep the overflow action inside the row", async () => {
+  const manage = vi.fn();
+  native.call.mockResolvedValue({
+    kind: "listing",
+    folder: null,
+    path: [],
+    items: Array.from({ length: 10 }, (_, index) => ({
+      id: String(index),
+      title: "Folder " + index,
+      url: null,
+      icon: null,
+      children: 1,
+      parent: null,
+    })),
+  });
+  const screen = await render(BookmarksBar, { profile: "profile", manage });
+  screen.container.style.inlineSize = "320px";
+  const nav = screen.container.querySelector("nav")!;
+  const overflow = () => nav.querySelector<HTMLButtonElement>(".overflow-menu");
+  await expect.poll(() => overflow()).toBeTruthy();
+  expect(overflow()!.getBoundingClientRect().right).toBeLessThanOrEqual(nav.getBoundingClientRect().right);
+  overflow()!.click();
+  expect(manage).toHaveBeenCalledOnce();
+  screen.container.style.inlineSize = "2400px";
+  await expect.poll(() => overflow()).toBeNull();
+});

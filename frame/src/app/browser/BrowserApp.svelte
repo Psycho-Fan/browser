@@ -41,6 +41,8 @@
   // not-yet-saved old value, bouncing the column back and forth and cutting
   // the page's slide short.
   $effect(() => {
+    const horizontal = preferences.value("ui.tab-layout") !== "vertical";
+    untrack(() => sidebar.setHorizontal(horizontal));
     const mode = preferences.value("sidebar.mode");
     if (mode === "default" || mode === "compact" || mode === "hidden")
       untrack(() => sidebar.adoptMode(mode));

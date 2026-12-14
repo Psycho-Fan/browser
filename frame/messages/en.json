@@ -3285,6 +3285,7 @@
   "tab_audio_muted": "Tab muted",
   "tab_mute": "Mute tab",
   "tab_unmute": "Unmute tab",
+  "media_empty": "No media playing",
   "media_player": "Now playing",
   "media_play": "Play",
   "media_pause": "Pause",

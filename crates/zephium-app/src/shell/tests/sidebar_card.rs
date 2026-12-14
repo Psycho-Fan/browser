@@ -2,6 +2,7 @@ use super::*;
 use std::sync::atomic::Ordering;
 
 fn raise_hidden_card(shell: &mut Shell) {
+    shell.tab_preferences.horizontal_tabs = false;
     shell.handle(Command::SetSidebarHidden(true));
     shell.handle(Command::PeekSidebar {
         peek: true,
@@ -95,6 +96,7 @@ fn invalid_peek_cannot_arm_resize_replay() {
     assert!(!engine.chrome_raises.lock().unwrap().last().unwrap().raised);
 
     shell.handle(Command::SetWindowVisible(false));
+    shell.tab_preferences.horizontal_tabs = false;
     shell.handle(Command::SetSidebarHidden(true));
     engine.chrome_raises.lock().unwrap().clear();
     shell.handle(Command::PeekSidebar {
@@ -112,6 +114,7 @@ fn rejected_and_unsupported_native_raise_do_not_arm_resize_replay() {
     for refusal in [NativeDispatch::Rejected, NativeDispatch::Unsupported] {
         let (mut shell, engine, _) = setup();
         shell.handle(Command::Bootstrap);
+        shell.tab_preferences.horizontal_tabs = false;
         shell.handle(Command::SetSidebarHidden(true));
         engine
             .reject_native_dispatch

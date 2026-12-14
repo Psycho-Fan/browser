@@ -36,12 +36,28 @@ const {
   adoptMode,
   holdShown,
   setPanelExtent,
+  setHorizontal,
   setMode,
   sidebarMode,
   toggleMode,
 } = await import("../sidebar-mode.svelte");
 
 describe("temporary full browser column", () => {
+  it("disarms edge hover until the vertical layout returns", () => {
+    adoptMode("hidden");
+    native.hidden.mockClear();
+    setHorizontal(true);
+    try {
+      setHorizontal(true);
+      expect(native.hidden.mock.calls).toEqual([[false]]);
+      expect(sidebarMode()).toBe("hidden");
+    } finally {
+      setHorizontal(false);
+    }
+    expect(native.hidden).toHaveBeenLastCalledWith(true);
+    adoptMode("default");
+  });
+
   it("holds hidden and tool layouts until every owner releases, without changing the chosen mode", () => {
     setMode("hidden");
     setPanelExtent(336);

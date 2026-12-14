@@ -1,25 +1,15 @@
 <script lang="ts">
   import * as m from "$shared/i18n/messages";
-  import {
-    ArrowLeft02Icon,
-    ArrowRight02Icon,
-    Cancel01Icon,
-    EllipsisIcon,
-    Home01Icon,
-    Refresh01Icon,
-    SidebarLeftIcon,
-  } from "@hugeicons/core-free-icons";
+  import { EllipsisIcon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
+  import BrowserNavigation from "./BrowserNavigation.svelte";
   import { tabs } from "$domain/tabs";
-  import { settle } from "$domain/operations";
-  import * as notices from "$session/notice.svelte";
-  import { preferences } from "$domain/preferences";
   import { blocker, siteMenuState } from "$domain/blocker";
   import { pageSite } from "$domain/site-data";
   import { extensions } from "$domain/extensions";
   import { webext } from "$domain/webext";
   import { uiCommands as ui } from "$domain/ui-commands";
   import { holdWhilePopupOpen } from "$session/popup-hold";
-  import { untrack, type Snippet } from "svelte";
+  import { untrack } from "svelte";
   import { commands } from "$shared/ipc/bindings";
   import { IS_MAC, IS_WINDOWS } from "$shared/platform";
   import { fullscreen } from "$shared/lib/fullscreen.svelte";
@@ -31,12 +21,10 @@
   let {
     compact,
     ontoggle,
-    toolbar,
     pageControls = true,
     launcher = false,
     search = true,
   }: {
-    toolbar?: Snippet;
     compact: boolean;
     ontoggle?: () => void;
     /** Back, forward and reload act on a page; Work shows none. */
@@ -49,45 +37,12 @@
 
   let active = $derived(tabs.activeTab());
   let headerWidth = $state(0);
-  let showHome = $derived(
-    headerWidth >= (toolbar ? 760 : 220) &&
-      (preferences.value("tabs.home") !== "" || preferences.value("ui.tab-layout") === "horizontal"),
-  );
-  let pending = $state<"nav.home" | "nav.stop" | null>(null);
-
-  async function navigate(event: MouseEvent, command: "nav.home" | "nav.stop") {
-    const button = event.currentTarget;
-    if (pending || !(button instanceof HTMLButtonElement)) return;
-    const tab = tabs.activeId();
-    const profile = tabs.profile()?.id;
-    pending = command;
-    let failed = false;
-    try {
-      const { outcome } = await settle(commands.runCommand(command));
-      failed = outcome === "failed" || outcome === "rejected";
-    } catch {
-      failed = true;
-    } finally {
-      pending = null;
-    }
-    if (!button.isConnected || tab !== tabs.activeId() || profile !== tabs.profile()?.id) return;
-    if (failed) notices.show(command === "nav.home" ? m.browser_nav_failed() : m.stop_failed());
-  }
-
   // In fullscreen the lights are gone, and so is the room kept for them.
   let lights = $derived(IS_MAC && !fullscreen());
 
   // At rail width the extensions' buttons live in this menu; a popup chosen
   // there hangs from the button that opened it.
   let menuAnchor: DOMRect | null = null;
-  async function openBrowserMenu(event: MouseEvent) {
-    const button = event.currentTarget;
-    if (!(button instanceof HTMLButtonElement)) return;
-    const rect = button.getBoundingClientRect();
-    const opened = await commands.profileMenuPopup(rect.left, rect.bottom).catch(() => false);
-    if (!opened && button.isConnected) notices.show(m.browser_nav_failed());
-  }
-
   function openSidebarMenu(event: MouseEvent) {
     const target = event.currentTarget;
     if (!(target instanceof HTMLButtonElement)) return;
@@ -118,13 +73,6 @@
     );
   }
 
-  // Back and Forward hold the pages behind and ahead; a held press or a right
-  // click lists them in a native menu.
-  function openHistoryMenu(forward: boolean, anchor: DOMRect) {
-    const id = tabs.activeId();
-    if (id) void commands.historyMenuPopup(id, forward, anchor.left, anchor.bottom);
-  }
-
   let handledCommand = 0;
   $effect(() => {
     const command = ui.uiCommand();
@@ -145,57 +93,6 @@
   });
 </script>
 
-{#snippet navigation()}
-  {#if pageControls}<div
-    class="flex items-center gap-0.5"
-    role="group"
-    aria-label={m.ui_navigation()}
-  >
-    <IconButton
-      icon={ArrowLeft02Icon}
-      label={m.ui_back()}
-      shape="rounded"
-      buttonSize={28}
-      size={16}
-      disabled={active?.can_go_back !== true}
-      onclick={tabs.backActive}
-      onmenu={(anchor) => openHistoryMenu(false, anchor)}
-    />
-    <IconButton
-      icon={ArrowRight02Icon}
-      label={m.ui_forward()}
-      shape="rounded"
-      buttonSize={28}
-      size={16}
-      disabled={active?.can_go_forward !== true}
-      onclick={tabs.forwardActive}
-      onmenu={(anchor) => openHistoryMenu(true, anchor)}
-    />
-    <IconButton
-      icon={active?.loading ? Cancel01Icon : Refresh01Icon}
-      label={active?.loading ? m.native_stop_loading() : m.ui_reload()}
-      shape="rounded"
-      buttonSize={28}
-      size={16}
-      disabled={active === undefined || pending === "nav.home"}
-      pending={pending === "nav.stop"}
-      onclick={(event) => {
-        if (active?.loading) void navigate(event, "nav.stop");
-        else tabs.reloadActive();
-      }}
-    />
-    {#if showHome}<IconButton
-        icon={Home01Icon}
-        label={m.command_nav_home()}
-        buttonSize={28}
-        size={16}
-        disabled={pending === "nav.stop"}
-        pending={pending === "nav.home"}
-        onclick={(event) => void navigate(event, "nav.home")}
-      />{/if}
-  </div>{/if}
-{/snippet}
-
 <!--
   macOS keeps AppKit's traffic lights through the overlay title bar, so the
   leading 52px of the top row belongs to the system, except in fullscreen,
@@ -203,24 +100,7 @@
   controls at the top-right edge. On Linux the controls are ours, and at rail width they move into the collapsed menu
   because three buttons cannot fit beside anything else.
 -->
-{#if toolbar}
-  <header
-    class="flex min-w-0 items-center gap-1"
-    bind:clientWidth={headerWidth}
-    aria-label={m.ui_navigation()}
-    data-tauri-drag-region
-  >
-    {@render navigation()}
-    {@render toolbar()}
-    <IconButton
-      icon={EllipsisIcon}
-      label={m.browser_menu_profile({ profile: tabs.profile()?.name ?? "Zephium" })}
-      buttonSize={28}
-      haspopup
-      onclick={(event) => void openBrowserMenu(event)}
-    />
-  </header>
-{:else if compact}
+{#if compact}
   <!--
     The rail's head: which environment you are in, then the two controls that
     act on the column. At 56px two 26px buttons are exactly what fits on one
@@ -270,7 +150,7 @@
         onclick={() => ontoggle?.()}
       />{/if}<span class="flex-1" aria-hidden="true"></span>
 
-    {@render navigation()}
+    {#if pageControls}<BrowserNavigation available={headerWidth} />{/if}
 
     {#if !IS_MAC && !IS_WINDOWS}
       <WindowControls />

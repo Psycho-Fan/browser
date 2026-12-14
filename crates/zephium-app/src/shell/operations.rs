@@ -968,6 +968,12 @@ impl Shell {
             self.search.include_history = value == "true";
         }
         self.tab_preferences.apply(&key, &value);
+        if key == "ui.tab-layout"
+            && self.tab_preferences.horizontal_tabs
+            && self.windows.focused().is_some_and(|win| win.sidebar_peek)
+        {
+            self.peek_sidebar(false, false);
+        }
         if key == "ui.tab-layout" || key == "ui.bookmark-bar" {
             let _ = self.relayout();
         }

@@ -20,6 +20,13 @@ const native = vi.hoisted(() => ({
 vi.mock("$shared/ipc/bindings", async () => {
   const { mockBindings } = await import("$shared/testing/bindings");
   return mockBindings({
+    bookmarkCall: async () => ({ kind: "listing", folder: null, path: [], items: [] }),
+    downloadCall: async () => ({
+      kind: "updates",
+      entries: [],
+      removed: [],
+      cleanup: { running: false, error: null },
+    }),
     pagePermissionCardHost: async () => {},
     tabsBootstrap: async () => {},
     sidebarSetHidden: async () => {},
@@ -66,7 +73,7 @@ async function rail(horizontal = false) {
   });
   emitNativeEvent("itemsChanged", {
     projection_revision: revision(Date.now()),
-    profile: null,
+    profile: horizontal ? { id: "p", name: "Personal", kind: "default" } : null,
     spaces: [],
     active_space_id: null,
     nodes: [node("k", "favorites"), ...open.map((tab) => node(tab.id, "today"))],
@@ -103,18 +110,51 @@ function press(handle: HTMLElement, to: { x: number; y: number }) {
 
 test("fresh profiles keep one full-width toolbar above the page across resizes", async () => {
   await rail(true);
-  for (const width of [1200, 680, 1440]) {
-    await page.viewport(width, 720);
+  const bounds = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+  await expect.poll(() => document.querySelector(".bookmark-slot nav")).toBeTruthy();
+  for (const [width, height] of [[1280, 720], [1920, 1080], [2560, 1440], [680, 720]] as const) {
+    await page.viewport(width, height);
+    await frame();
     await frame();
     expect(document.querySelector(".browser-sidebar")).toBeNull();
-    const stage = document.querySelector(".stage-column")!.getBoundingClientRect();
-    const address = document.querySelector("[data-zephium-address]")!.getBoundingClientRect();
-    const strip = document.querySelector(".strip")!.getBoundingClientRect();
-    expect(stage.left).toBe(8);
-    expect(stage.right).toBe(width - 8);
-    expect(strip.bottom).toBeLessThanOrEqual(address.top);
-    expect(address.bottom).toBeLessThanOrEqual(96);
-    expect(address.width).toBeGreaterThan(100);
+    const stage = bounds(".stage-column");
+    expect([stage.x, stage.y, stage.width, stage.height]).toEqual([0, 0, width, height]);
+    for (const [selector, y, h] of [
+      [".strip", 0, 40],
+      [".browser-toolbar", 40, 44],
+      [".bookmark-slot", 84, 32],
+    ] as const) {
+      const row = bounds(selector);
+      expect([row.x, row.y, row.width, row.height]).toEqual([0, y, width, h]);
+    }
+    const address = bounds(".browser-toolbar [data-zephium-address]");
+    expect(address.top).toBeGreaterThanOrEqual(40);
+    expect(address.bottom).toBeLessThanOrEqual(84);
+    expect(address.width).toBeGreaterThan(width / 3);
+    expect(bounds(".bookmark-slot nav").height).toBeGreaterThan(0);
+    expect(bounds(".browser-toolbar .utilities-trigger").width).toBeGreaterThan(0);
+    expect(getComputedStyle(document.querySelector(".browser-toolbar .utilities-trigger")!).opacity).toBe("1");
+    if (width >= 1280) {
+      const buttons = document.querySelectorAll(".browser-toolbar button");
+      expect([...buttons].filter((button) => button.getBoundingClientRect().width > 0).length)
+        .toBeGreaterThanOrEqual(12);
+    }
+  }
+  flushSync(() => emitNativeEvent("uiCommand", "preference.ui.bookmark-bar=false"));
+  expect(document.querySelector(".bookmark-slot")).toBeNull();
+  expect(bounds(".top-rows").bottom).toBe(84);
+});
+
+test("internal navigation cannot bring back the vertical tab host", async () => {
+  await rail(true);
+  for (const route of ["settings", "extensions", "return"]) {
+    flushSync(() => emitNativeEvent("uiCommand", "browser." + route));
+    expect(document.querySelector(".shell")?.getAttribute("data-zephium-surface"))
+      .toBe(route === "return" ? "browse" : route);
+    expect(document.querySelector(".browser-sidebar")).toBeNull();
+    expect(document.querySelectorAll(".browser-toolbar [data-zephium-address]")).toHaveLength(1);
+    expect(document.querySelector(".strip")).toBeTruthy();
+    expect(document.querySelector(".bookmark-slot")).toBeTruthy();
   }
 });
 

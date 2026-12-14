@@ -7,6 +7,7 @@
   import * as tabDrag from "$session/tab-drag.svelte";
   import * as m from "$shared/i18n/messages";
   import CaptureControl from "$shared/ui/CaptureControl";
+  import { fullscreen } from "$shared/lib/fullscreen.svelte";
   import { IS_WINDOWS } from "$shared/platform";
   import { ListMotion } from "$shared/lib/list-motion";
   import { commands } from "$shared/ipc/bindings";
@@ -154,7 +155,7 @@
 <!-- The strip owns all rows. Only ordinary root tabs accept reorder drops. -->
 <div
   class="strip"
-  class:windows={IS_WINDOWS}
+  class:windows={IS_WINDOWS && !fullscreen()}
   style:--tab-height={height === "28" || height === "36" ? height + "px" : "32px"}
   data-tauri-drag-region
 >
@@ -278,22 +279,22 @@
   }
 
   .strip {
-    flex: 0 0 36px;
+    block-size: 40px;
+    padding-inline: 6px 24px;
     gap: 4px;
-    padding-inline-end: 24px;
-    margin-block-end: 8px;
   }
 
   .windows:dir(ltr) {
-    margin-inline-end: 144px;
+    padding-inline-end: 152px;
   }
 
   .windows:dir(rtl) {
-    margin-inline-start: 144px;
+    padding-inline-start: 152px;
   }
 
   ul {
     flex: 0 1 auto;
+    align-self: end;
     gap: 4px;
     padding-inline: 2px;
     margin: 0;
@@ -334,17 +335,18 @@
   }
 
   li.active {
-    background: var(--row-active);
-    box-shadow: var(--row-rim);
+    background: var(--toolbar-surface, var(--row-active));
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
     color: inherit;
   }
 
   .active .select::after {
     position: absolute;
-    inset-block-end: 0;
+    inset-block-start: 0;
     inset-inline: 8px;
     block-size: 2px;
-    background: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 48%, var(--color-tint-lavender));
     border-radius: var(--radius-capsule);
     content: "";
     pointer-events: none;

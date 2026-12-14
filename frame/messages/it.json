@@ -3221,6 +3221,7 @@
   "tab_audio_muted": "Scheda silenziata",
   "tab_mute": "Silenzia scheda",
   "tab_unmute": "Riattiva audio scheda",
+  "media_empty": "Nessuna riproduzione in corso",
   "media_player": "In riproduzione",
   "media_play": "Riproduci",
   "media_pause": "Pausa",

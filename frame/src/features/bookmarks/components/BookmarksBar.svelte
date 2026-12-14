@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import {
+    ArrowDown01Icon,
     ArrowLeft01Icon,
     Bookmark02Icon,
     Folder01Icon,
@@ -25,6 +26,9 @@
   let failed = $state(false);
   let pending = $state(false);
   const limit = 40;
+  let rowWidth = $state(0);
+  let linkWidth = $state(0);
+  const overflow = $derived(session.items.length > limit || (rowWidth > 0 && linkWidth > rowWidth));
   let dragging: { item: BookmarkView; x: number; pointer: number; rows: BookmarkView[] } | null = null;
   let slot = $state<number | null>(null);
   let suppress = false;
@@ -155,108 +159,120 @@
   }
 </script>
 
-<nav aria-label={m.bookmark_bar()} aria-busy={session.loading}>
-  <button type="button" title={m.tool_bookmarks()} aria-label={m.tool_bookmarks()} onclick={manage}>
-    <Icon icon={Bookmark02Icon} size={15} />
-  </button>
-  {#if session.folder !== null}
-    <button
-      type="button"
-      title={m.bookmarks_back()}
-      aria-label={m.bookmarks_back()}
-      onclick={() => void session.open(session.path.at(-2)?.id ?? null)}
-    >
-      <Icon icon={ArrowLeft01Icon} size={14} />
-      <span>{session.path.at(-1)?.title}</span>
-    </button>
-  {/if}
-  {#if failed}<span role="alert">{m.browser_nav_failed()}</span>{/if}
-  {#if session.error}
-    <button type="button" onclick={() => void session.open(session.folder)}>
-      {m.bookmarks_unavailable()} · {m.surface_retry()}
-    </button>
-  {:else if session.empty}
-    <span>{session.folder ? m.bookmarks_folder_empty() : m.bookmarks_empty()}</span>
-  {:else}
-    {#each session.items.slice(0, limit) as item, index (item.id)}
-      {#if editing === item}
-        <input
-          value={item.title}
-          maxlength={512}
-          aria-label={m.bookmarks_rename()}
-          {@attach focusName}
-          onblur={() => (editing = null)}
-          onkeydown={(event) => {
-            if (event.isComposing) return;
-            if (event.key === "Escape") editing = null;
-            if (event.key !== "Enter") return;
-            const name = event.currentTarget.value.trim();
-            editing = null;
-            if (name && name !== item.title) void write(() => session.rename(item.id, name));
-          }}
-        />
-      {:else if removing === item}
+<nav bind:clientWidth={rowWidth} aria-label={m.bookmark_bar()} aria-busy={session.loading}>
+  <div class="scroll-links">
+    <div class="links" bind:clientWidth={linkWidth}>
+      <button type="button" title={m.tool_bookmarks()} aria-label={m.tool_bookmarks()} onclick={manage}>
+        <Icon icon={Bookmark02Icon} size={15} />
+      </button>
+      {#if session.folder !== null}
         <button
           type="button"
-          onclick={() => {
-            removing = null;
-            void write(() => session.remove(item.id));
-          }}
+          title={m.bookmarks_back()}
+          aria-label={m.bookmarks_back()}
+          onclick={() => void session.open(session.path.at(-2)?.id ?? null)}
         >
-          {item.children ? m.bookmarks_delete_items({ count: item.children }) : m.bookmarks_remove()}
-          <span dir="auto">{item.title}</span>
-        </button>
-        <button type="button" onclick={() => (removing = null)}>{m.action_cancel()}</button>
-      {:else}
-        <button
-          data-bookmark={item.id}
-          class:before={slot === index}
-          class:after={slot === index + 1 && index + 1 === Math.min(limit, session.items.length)}
-          onpointerdown={(event) => press(event, item)}
-          onpointermove={move}
-          onpointerup={release}
-          onpointercancel={cancel}
-          onlostpointercapture={cancel}
-          oncontextmenu={(event) => menu(event, item)}
-          type="button"
-          title={item.title || item.url || m.bookmarks_location()}
-          disabled={session.loading || pending}
-          onclick={(event) => {
-            if (!suppress || !event.detail) void activate(item, event.ctrlKey || event.metaKey);
-            suppress = false;
-          }}
-          onauxclick={(event) => {
-            if (event.button !== 1 || item.url === null) return;
-            event.preventDefault();
-            void activate(item, true);
-          }}
-        >
-          {#if item.url === null}
-            <Icon icon={Folder01Icon} size={14} />
-          {:else}
-            {@const mark = favicons.mark(item.icon, item.url)}
-            <FavIcon
-              image={mark?.image ?? null}
-              tone={mark?.tone}
-              size={14}
-              lit
-              fallback={Globe02Icon}
-            />
-          {/if}
-          <span class:sr-only={!!item.url && preferences.value("ui.bookmark-icons") === "true"} dir="auto">{item.title || item.url || m.bookmarks_location()}</span>
+          <Icon icon={ArrowLeft01Icon} size={14} />
+          <span>{session.path.at(-1)?.title}</span>
         </button>
       {/if}
-    {/each}
-    {#if session.items.length > limit}
-      <button type="button" onclick={manage}
-        >{m.tool_bookmarks()} (+{session.items.length - limit})</button
-      >
-    {/if}
+      {#if failed}<span role="alert">{m.browser_nav_failed()}</span>{/if}
+      {#if session.error}
+        <button type="button" onclick={() => void session.open(session.folder)}>
+          {m.bookmarks_unavailable()} · {m.surface_retry()}
+        </button>
+      {:else if session.empty}
+        <span>{session.folder ? m.bookmarks_folder_empty() : m.bookmarks_empty()}</span>
+      {:else}
+        {#each session.items.slice(0, limit) as item, index (item.id)}
+          {#if editing === item}
+            <input
+              value={item.title}
+              maxlength={512}
+              aria-label={m.bookmarks_rename()}
+              {@attach focusName}
+              onblur={() => (editing = null)}
+              onkeydown={(event) => {
+                if (event.isComposing) return;
+                if (event.key === "Escape") editing = null;
+                if (event.key !== "Enter") return;
+                const name = event.currentTarget.value.trim();
+                editing = null;
+                if (name && name !== item.title) void write(() => session.rename(item.id, name));
+              }}
+            />
+          {:else if removing === item}
+            <button
+              type="button"
+              onclick={() => {
+                removing = null;
+                void write(() => session.remove(item.id));
+              }}
+            >
+              {item.children ? m.bookmarks_delete_items({ count: item.children }) : m.bookmarks_remove()}
+              <span dir="auto">{item.title}</span>
+            </button>
+            <button type="button" onclick={() => (removing = null)}>{m.action_cancel()}</button>
+          {:else}
+            <button
+              data-bookmark={item.id}
+              class:before={slot === index}
+              class:after={slot === index + 1 && index + 1 === Math.min(limit, session.items.length)}
+              onpointerdown={(event) => press(event, item)}
+              onpointermove={move}
+              onpointerup={release}
+              onpointercancel={cancel}
+              onlostpointercapture={cancel}
+              oncontextmenu={(event) => menu(event, item)}
+              type="button"
+              title={item.title || item.url || m.bookmarks_location()}
+              disabled={session.loading || pending}
+              onclick={(event) => {
+                if (!suppress || !event.detail) void activate(item, event.ctrlKey || event.metaKey);
+                suppress = false;
+              }}
+              onauxclick={(event) => {
+                if (event.button !== 1 || item.url === null) return;
+                event.preventDefault();
+                void activate(item, true);
+              }}
+            >
+              {#if item.url === null}
+                <Icon icon={Folder01Icon} size={14} />
+              {:else}
+                {@const mark = favicons.mark(item.icon, item.url)}
+                <FavIcon
+                  image={mark?.image ?? null}
+                  tone={mark?.tone}
+                  size={14}
+                  lit
+                  fallback={Globe02Icon}
+                />
+              {/if}
+              <span class:sr-only={!!item.url && preferences.value("ui.bookmark-icons") === "true"} dir="auto">{item.title || item.url || m.bookmarks_location()}</span>
+            </button>
+          {/if}
+        {/each}
+      {/if}
+    </div>
+  </div>
+  {#if overflow}
+    <button
+      type="button"
+      class="overflow-menu"
+      title={m.tool_bookmarks()}
+      aria-label={m.tool_bookmarks()}
+      onclick={manage}
+    >
+      <Icon icon={ArrowDown01Icon} size={15} />
+      {#if session.items.length > limit}+{session.items.length - limit}{/if}
+    </button>
   {/if}
 </nav>
 
 <style>
   nav,
+  .links,
   button {
     display: flex;
     align-items: center;
@@ -265,11 +281,24 @@
 
   nav {
     block-size: 28px;
-    overflow-x: auto;
-    scrollbar-width: none;
+    min-inline-size: 0;
     color: var(--color-label-secondary);
     font-size: var(--text-label);
     white-space: nowrap;
+  }
+
+  .scroll-links {
+    min-inline-size: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .links {
+    inline-size: max-content;
+  }
+
+  .overflow-menu {
+    margin-inline-start: auto;
   }
 
   button {

@@ -3221,6 +3221,7 @@
   "tab_audio_muted": "Pestaña silenciada",
   "tab_mute": "Silenciar pestaña",
   "tab_unmute": "Activar sonido de la pestaña",
+  "media_empty": "No hay contenido en reproducción",
   "media_player": "Reproduciendo",
   "media_play": "Reproducir",
   "media_pause": "Pausar",

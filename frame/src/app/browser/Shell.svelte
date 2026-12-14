@@ -1,4 +1,6 @@
 <script lang="ts">
+  import HorizontalBrowserChrome from "./HorizontalBrowserChrome.svelte";
+  import VerticalBrowserChrome from "./VerticalBrowserChrome.svelte";
   const loadWorkWorkspace = () => import("./WorkWorkspace.svelte");
   // Loaded on the first visit to Work, the only place it shows.
   let accountButton: ReturnType<typeof importAccountButton> | null = null;
@@ -10,7 +12,6 @@
   // never a startup request.
   const loadNotesPage = () => import("$features/notes").then((notes) => notes.loadNotesPage());
   import LazyView from "$shared/ui/LazyView";
-  import { fullscreen } from "$shared/lib/fullscreen.svelte";
   import { holdChromeModal } from "$domain/surface";
   import { settle } from "$domain/operations";
   import IconButton from "$shared/ui/IconButton";
@@ -46,7 +47,7 @@
   import { selectionGlide } from "$features/tabs";
   import * as tabDrag from "$session/tab-drag.svelte";
   import { requestTab } from "$session/work-tab.svelte";
-  import { expanded as sidebarWidth, expandBriefly, isHidden } from "$session/sidebar-mode.svelte";
+  import { expanded as sidebarWidth, expandBriefly } from "$session/sidebar-mode.svelte";
   import { uiCommands as ui } from "$domain/ui-commands";
   import { untrack, type Component, type Snippet } from "svelte";
   import { clearRequest } from "$domain/site-data";
@@ -76,12 +77,12 @@
     PrivateBar,
     PrivateReturn,
     Sidebar,
-    SidebarHeader,
+    BrowserNavigation,
     SidebarSearch,
     SidebarNotice,
     UtilityTray,
   } from "$features/sidebar";
-  import { IS_MAC, IS_WINDOWS } from "$shared/platform";
+  import { IS_WINDOWS } from "$shared/platform";
   import { installChromeMenu } from "$shared/lib/chrome-menu";
   import { tabs } from "$domain/tabs";
   import { preferences, toolbarOrder } from "$domain/preferences";
@@ -257,8 +258,10 @@
   let toolPage = $derived(browserPage.toolPage());
   let besideRail = $derived(paneled || toolPage);
   let incognito = $derived(tabs.profile()?.kind === "incognito");
-  let showBars = $derived(browserPage.currentPage() === null);
-  let horizontal = $derived(showBars && preferences.value("ui.tab-layout") === "horizontal");
+  // Page routing must never change the user's choice of window chrome.
+  const buildId = String(import.meta.env.VITE_ZEPHIUM_COMMIT ?? "");
+  const horizontal = $derived(preferences.value("ui.tab-layout") !== "vertical");
+  const showBars = $derived(horizontal || browserPage.currentPage() === null);
   const buttons = $derived(toolbarOrder(preferences.value("ui.toolbar")));
   let toolbarWidth = $state(0);
   let mediaOpen = $state(false);
@@ -287,7 +290,7 @@
   }
 
   $effect(() => {
-    if (!showBars || !mediaPlayer.view() || toolHost.activeTool()) mediaOpen = false;
+    if (!showBars || toolHost.activeTool()) mediaOpen = false;
   });
   $effect(() => {
     const panel = drawer;
@@ -522,19 +525,20 @@
         {onshow}
       />{/await}{/if}{/snippet}
 
-<!-- The chrome view starts at the window's corner in every shape and draws
-     the gutter itself, which stays a place to drag the window by. -->
+<!-- Only vertical windows reserve the original outer gutter. -->
 <div
-  class="shell flex h-screen w-screen p-2"
+  class="shell flex h-screen w-screen"
+  class:p-2={!horizontal}
   data-tauri-drag-region
   class:pb-0={inWork}
+  data-browser-build={buildId || undefined}
   data-caption={IS_WINDOWS || undefined}
   data-zephium-active-tab={tabs.activeId() ?? ""}
   data-zephium-surface={browserPage.currentPage() ?? "browse"}
   data-private={incognito || undefined}
 >
   {#if !newTabImage()}<SkyLight shown={skyShown} />{/if}
-  {#if !horizontal}
+  {#snippet verticalSidebar()}
     <Sidebar
       >{#snippet browserBody(compact, sidebarVisible)}
         {#if compact && (inWork || besideRail)}
@@ -671,106 +675,109 @@
             />{/snippet}</LazyView
         >{/snippet}</Sidebar
     >
-  {/if}
-  <div class="stage-column" class:lights={IS_MAC && !fullscreen() && (horizontal || isHidden())}>
-    {#if horizontal}
-      {#key JSON.stringify([tabs.profile()?.id, tabs.activeSpaceId()])}
-        <HorizontalTabs {tree} {stripIds} onSelect={selectOutsideTree} />
-      {/key}
-    {/if}
-    {#if showBars}
-      <div
-        class="browser-toolbar"
-        class:caption-gap={IS_WINDOWS && !horizontal}
-        style:--tray-top={horizontal ? "92px" : "48px"}
-        bind:clientWidth={toolbarWidth}
-        data-tauri-drag-region
-      >
-        <SidebarHeader compact={false}>
-          {#snippet toolbar()}
-            {#if !incognito && toolbarWidth >= 500}
-              <IconButton
-                icon={Bookmark02Icon}
-                label={m.command_bookmark_add()}
-                disabled={!tabs.activeTab()?.url}
-                pending={adding}
-                onclick={() => void addBookmark()}
-              />
-            {/if}
-            <div class="min-w-0 flex-1">
-              <AddressField toolbar>
-                {#snippet trailing(page)}
-                  <UtilityTray toolbar
-                    label={page === null
-                      ? m.utilities()
-                      : page.warning
-                        ? m.site_info_label_status({ status: page.warning })
-                        : m.site_info_label()}
-                    warning={page?.warning}
-                  >
-                    {#snippet children(open)}
-                      {#snippet siteHead(name: string | null, control?: Snippet)}
-                        <SiteHead {page} label={name}>{@render control?.()}</SiteHead>
-                      {/snippet}
-                      <BlockerShield {open} head={page ? siteHead : undefined} />
-                      <ExtensionsSection />
-                      <SiteDetails {page} {open} />
-                    {/snippet}
-                  </UtilityTray>
-                {/snippet}
-              </AddressField>
-            </div>
-            <StoreInstallRail />
-            {#if toolbarWidth >= 600}<SidebarSearch />{/if}
-            {#if toolbarWidth >= 680}<PinnedExtensions />{/if}
-            {#each buttons as action (action)}
-              {#if action === "extensions" && !incognito && toolbarWidth >= 460}
+  {/snippet}
+  {#snippet strip()}
+    {#key JSON.stringify([tabs.profile()?.id, tabs.activeSpaceId()])}
+      <HorizontalTabs {tree} {stripIds} onSelect={selectOutsideTree} />
+    {/key}
+  {/snippet}
+  {#snippet navigationRow()}
+    <div
+      class="browser-toolbar"
+      class:caption-gap={IS_WINDOWS && !horizontal}
+      style:--tray-top={horizontal ? "84px" : "52px"}
+      bind:clientWidth={toolbarWidth}
+      data-tauri-drag-region
+    >
+      <BrowserNavigation>
+        <div class="url-slot min-w-0 flex-1">
+          <AddressField toolbar>
+            {#snippet trailing(page)}
+              {#if !incognito && toolbarWidth >= 500}
                 <IconButton
-                  icon={PuzzleIcon}
-                  label={m.webext_page_title()}
-                  onclick={() => void browserPage.open("extensions")}
+                  icon={Bookmark02Icon}
+                  label={m.command_bookmark_add()}
+                  disabled={!tabs.activeTab()?.url}
+                  pending={adding}
+                  onclick={() => void addBookmark()}
                 />
-              {:else if action === "downloads" && !incognito && toolbarWidth >= 400}
-                <span class:downloading>
-                  <IconButton
-                    icon={Download01Icon}
-                    label={m.menu_downloads()}
-                    active={toolHost.activeTool() === "downloads"}
-                    onclick={() =>
-                      toolHost.activeTool() === "downloads"
-                        ? toolHost.close()
-                        : toolHost.open("downloads")}
-                  />
-                </span>
-              {:else if action === "media" && mediaPlayer.view() && toolbarWidth >= 380}
-                <IconButton
-                  icon={MusicNote01Icon}
-                  label={m.media_player()}
-                  haspopup="dialog"
-                  onclick={() => {
-                    toolHost.close();
-                    mediaOpen = true;
-                  }}
-                />
-              {:else if action === "account" && toolbarWidth >= 760 && !incognito}
-                <IconButton
-                  icon={UserCircleIcon}
-                  label={m.section_profiles()}
-                  onclick={() => {
-                    handleNativeSection("settings.section.profiles");
-                    void browserPage.open("settings");
-                  }}
-                />
-              {:else if action === "settings" && toolbarWidth >= 540 && !incognito}
-                <IconButton icon={Settings05Icon} label={m.settings_title()} onclick={openSettings} />
               {/if}
-            {/each}
-          {/snippet}
-        </SidebarHeader>
-      </div>
-    {/if}
-    {#if bookmarkOwner}
-      <div class="bookmark-slot">
+              <UtilityTray toolbar
+                label={page === null
+                  ? m.utilities()
+                  : page.warning
+                    ? m.site_info_label_status({ status: page.warning })
+                    : m.site_info_label()}
+                warning={page?.warning}
+              >
+                {#snippet children(open)}
+                  {#snippet siteHead(name: string | null, control?: Snippet)}
+                    <SiteHead {page} label={name}>{@render control?.()}</SiteHead>
+                  {/snippet}
+                  <BlockerShield {open} head={page ? siteHead : undefined} />
+                  <ExtensionsSection />
+                  <SiteDetails {page} {open} />
+                {/snippet}
+              </UtilityTray>
+            {/snippet}
+          </AddressField>
+        </div>
+        <StoreInstallRail />
+        {#if horizontal && browserPage.currentPage() === "settings"}
+          <button type="button" class="settings-sections" popovertarget="settings-sections">
+            {m.settings_title()}
+          </button>
+          <div id="settings-sections" popover="auto"><SettingsNavigation /></div>
+        {/if}
+        {#if toolbarWidth >= 680}<PinnedExtensions />{/if}
+        {#each buttons as action (action)}
+          {#if action === "extensions" && !incognito && toolbarWidth >= 460}
+            <IconButton
+              icon={PuzzleIcon}
+              label={m.webext_page_title()}
+              onclick={() => void browserPage.open("extensions")}
+            />
+          {:else if action === "downloads" && !incognito && toolbarWidth >= 400}
+            <span class:downloading>
+              <IconButton
+                icon={Download01Icon}
+                label={m.menu_downloads()}
+                active={toolHost.activeTool() === "downloads"}
+                onclick={() =>
+                  toolHost.activeTool() === "downloads"
+                    ? toolHost.close()
+                    : toolHost.open("downloads")}
+              />
+            </span>
+          {:else if action === "media" && toolbarWidth >= 600}
+            <IconButton
+              icon={MusicNote01Icon}
+              label={m.media_player()}
+              haspopup="dialog"
+              onclick={() => {
+                toolHost.close();
+                mediaOpen = true;
+              }}
+            />
+          {:else if action === "account" && toolbarWidth >= 760 && !incognito}
+            <IconButton
+              icon={UserCircleIcon}
+              label={m.section_profiles()}
+              onclick={() => {
+                handleNativeSection("settings.section.profiles");
+                void browserPage.open("settings");
+              }}
+            />
+          {:else if action === "settings" && toolbarWidth >= 540 && !incognito}
+            <IconButton icon={Settings05Icon} label={m.settings_title()} onclick={openSettings} />
+          {/if}
+        {/each}
+      </BrowserNavigation>
+    </div>
+  {/snippet}
+  {#snippet bookmarkRow()}
+    <div class="bookmark-slot">
+      {#if bookmarkOwner}
         {#key bookmarkOwner}
           {@const owner = bookmarkOwner}
           <LazyView
@@ -784,8 +791,10 @@
               />{/snippet}</LazyView
           >
         {/key}
-      </div>
-    {/if}
+      {/if}
+    </div>
+  {/snippet}
+  {#snippet stage()}
     {#if horizontal}
       {#if tabs.profile()?.id && !incognito}
         <DownloadPulse profile={tabs.profile()!.id} onactivity={(active) => (downloading = active)} />
@@ -970,7 +979,22 @@
           </div>{/key}
       </main>
     {/if}
-  </div>
+  {/snippet}
+  {#if horizontal}
+    <HorizontalBrowserChrome
+      {strip}
+      navigation={navigationRow}
+      bookmarks={bookmarkOwner ? bookmarkRow : undefined}
+      children={stage}
+    />
+  {:else}
+    <VerticalBrowserChrome
+      sidebar={verticalSidebar}
+      navigation={showBars ? navigationRow : undefined}
+      bookmarks={bookmarkOwner ? bookmarkRow : undefined}
+      children={stage}
+    />
+  {/if}
 </div>
 {#if mediaOpen || (horizontal && toolHost.activeTool())}
   {@const kind = toolHost.activeTool()}
@@ -988,6 +1012,7 @@
     }}
   >
     {#if mediaOpen}
+      {#if !mediaPlayer.view() && !audioTabs.length}<p class="p-2">{m.media_empty()}</p>{/if}
       {@render player(false, dismissDrawer)}
       {#each audioTabs as tab (tab.id)}
         {#if tab.id !== mediaPlayer.view()?.tab_id}
@@ -1026,14 +1051,6 @@
 {#if ClearSiteData}<ClearSiteData />{/if}
 
 <style>
-  .stage-column {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-  }
-
   .downloading {
     position: relative;
   }
@@ -1066,9 +1083,8 @@
     display: grid;
     align-content: center;
     grid-template-columns: minmax(0, 1fr);
-    flex: 0 0 36px;
+    flex: 0 0 44px;
     min-block-size: 0;
-    margin-block-end: 8px;
   }
 
   .shell:has(> :global(.browser-sidebar:not([data-hidden]))) .browser-toolbar {
@@ -1078,9 +1094,35 @@
     position: relative;
   }
 
-  .lights > :global(.strip),
-  .lights > .browser-toolbar:first-child {
-    padding-left: var(--traffic-light-inset);
+  .url-slot :global(.address-field) {
+    border-radius: var(--radius-capsule);
+    background-color: var(--color-chrome);
+  }
+
+  .url-slot :global(.address-field:focus-within) {
+    box-shadow: var(--shadow-field-focus);
+  }
+
+  #settings-sections:popover-open {
+    display: flex;
+  }
+
+  .settings-sections {
+    color: var(--color-text);
+    font-size: var(--text-label);
+  }
+
+  #settings-sections {
+    inset: 84px 12px auto auto;
+    margin: 0;
+    padding: 8px;
+    inline-size: min(320px, 90vw);
+    block-size: min(640px, calc(100vh - 100px));
+    background: var(--sidebar-card);
+    color: var(--color-text);
+    border: 0;
+    border-radius: var(--content-radius);
+    box-shadow: var(--shadow-overlay);
   }
 
   .toolbar-drawer {
@@ -1108,20 +1150,19 @@
   }
 
   .strip-notice {
-    position: absolute;
+    position: fixed;
     inset-block-start: 8px;
     inset-inline-end: 156px;
     max-inline-size: 280px;
   }
 
-  .stage-column:has(> :global(.strip)) > main {
-    padding-inline-start: 0;
-  }
-
   .bookmark-slot {
-    flex: 0 0 28px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    flex: 0 0 32px;
     min-block-size: 0;
-    margin-block-end: 8px;
+    box-shadow: inset 0 -1px var(--color-border);
   }
 
   .caption-gap:dir(ltr) {
@@ -1130,11 +1171,6 @@
 
   .caption-gap:dir(rtl) {
     margin-inline-start: 144px;
-  }
-
-  .stage-column > :global(main) {
-    flex: 1;
-    min-height: 0;
   }
 
   .rail-search {

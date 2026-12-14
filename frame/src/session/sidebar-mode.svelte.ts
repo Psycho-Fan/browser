@@ -26,6 +26,7 @@ const WIDTH_SETTING = "sidebar.width";
 
 let mode = $state.raw<SidebarMode>("default");
 let desiredMode: SidebarMode = "default";
+let horizontal = false;
 let expandedWidth = $state.raw(240);
 let drag = $state.raw<{ expanded: number; live: boolean } | null>(null);
 let resizeSettlement = $state(0);
@@ -130,9 +131,23 @@ export function resolveDragWidth(value: number): { mode: SidebarMode; expanded: 
 function publish(travel = false) {
   resizeRevision++;
   if (drag) cancelSidebarResize();
+  if (horizontal) return;
   const width = effectiveWidth();
   void commands.sidebarSetWidth(width, travel, resizeRevision);
   void commands.sidebarSetHidden(isHidden());
+}
+
+/** The hidden vertical rail owns a native edge watcher. Disarm it even when
+ * a previous document left the rail hidden, without changing its saved mode. */
+export function setHorizontal(next: boolean) {
+  if (horizontal === next) return;
+  horizontal = next;
+  if (next) {
+    cancelSidebarResize();
+    void commands.sidebarSetHidden(false);
+  } else {
+    publish();
+  }
 }
 
 export function applyDragWidth(value: number) {

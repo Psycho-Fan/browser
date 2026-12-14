@@ -3221,6 +3221,7 @@
   "tab_audio_muted": "タブはミュート中",
   "tab_mute": "タブをミュート",
   "tab_unmute": "タブのミュートを解除",
+  "media_empty": "再生中のメディアはありません",
   "media_player": "再生中",
   "media_play": "再生",
   "media_pause": "一時停止",
