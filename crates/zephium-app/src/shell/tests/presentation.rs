@@ -165,8 +165,8 @@ fn raw_presentation_waits_for_exact_privileged_chrome_callback() {
     );
     let frame = chrome.last_frame().expect("chrome was placed");
     assert!(
-        !frame.fill_width,
-        "the layout that admits the page gives it its place beside the chrome: {frame:?}"
+        frame.fill_width,
+        "the verified page must leave the full-width toolbar available: {frame:?}"
     );
     assert!(engine
         .calls()

@@ -1,13 +1,16 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { Add01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
+  import { Add01Icon, ArrowDown01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
   import { tabs } from "$domain/tabs";
   import { favicons } from "$domain/favicons";
   import { preferences } from "$domain/preferences";
   import * as tabDrag from "$session/tab-drag.svelte";
   import * as m from "$shared/i18n/messages";
+  import CaptureControl from "$shared/ui/CaptureControl";
   import { IS_WINDOWS } from "$shared/platform";
   import { ListMotion } from "$shared/lib/list-motion";
+  import { commands } from "$shared/ipc/bindings";
+  import IconButton from "$shared/ui/IconButton";
   import AudioControl from "$shared/ui/AudioControl";
   import FavIcon from "$shared/ui/FavIcon";
   import Icon from "$shared/ui/Icon";
@@ -27,6 +30,13 @@
   } = $props();
   const entries = $derived(
     [...tree.favorites, ...tree.pinned, ...tree.today].filter((entry) => entry.kind === "tab"),
+  );
+  const height = $derived(preferences.value("ui.tab-height"));
+  const preferredWidth = $derived(
+    entries.reduce(
+      (sum, entry) => sum + (entry.node.section === "today" || entry.tab.capture ? 228 : 36),
+      0,
+    ),
   );
   const movable = $derived([...stripIds]);
   const shape = $derived(JSON.stringify(entries.map((entry) => entry.tab.id)));
@@ -141,25 +151,43 @@
   }
 </script>
 
-<!-- Only rows removed from the sidebar publish presentation sentinels here. -->
-<div class="strip" class:windows={IS_WINDOWS} data-tauri-drag-region>
-  <ul bind:this={list} aria-label={m.open_tabs()} onwheel={scroll} data-tauri-drag-region>
+<!-- The strip owns all rows. Only ordinary root tabs accept reorder drops. -->
+<div
+  class="strip"
+  class:windows={IS_WINDOWS}
+  style:--tab-height={height === "28" || height === "36" ? height + "px" : "32px"}
+  data-tauri-drag-region
+>
+  <IconButton
+    icon={ArrowDown01Icon}
+    label={m.open_tabs()}
+    haspopup
+    onclick={() => void commands.tabSwitcherOpen().catch(() => false)}
+  />
+  <ul
+    bind:this={list}
+    style:flex-basis={preferredWidth + "px"}
+    aria-label={m.open_tabs()}
+    onwheel={scroll}
+    data-tauri-drag-region
+  >
     {#each entries as entry (entry.tab.id)}
       {@const tab = entry.tab}
-      {@const owned = stripIds.has(tab.id)}
       {@const active = tabs.activeId() === tab.id}
       {@const kept = entry.node.section !== "today"}
       {@const title = tab.title || m.untitled_tab()}
       <li
         data-strip-id={tab.id}
-        data-plate={owned || undefined}
-        data-zephium-tab-id={owned ? tab.id : undefined}
-        data-zephium-tab-url={owned ? (tab.url ?? "") : undefined}
-        data-zephium-projection-revision={owned ? tab.projection_revision : undefined}
+        data-plate
+        data-zephium-tab-id={tab.id}
+        data-zephium-tab-url={tab.url ?? ""}
+        data-zephium-projection-revision={tab.projection_revision}
         data-motion-key={`strip:${tab.id}`}
         data-audio-host
+        data-strip-capture={tab.capture ? "" : undefined}
         class:active
-        class:kept
+        class:kept={kept && !tab.capture}
+        class:grouped={entry.depth > 0 || tabs.inSplit(tab.id)}
         class:before={mark?.id === tab.id && !mark.after}
         class:after={mark?.id === tab.id && mark.after}
       >
@@ -184,7 +212,7 @@
             cancel();
             tabs.openTabMenu(tab.id, event.clientX, event.clientY);
           }}
-          {...!kept && !tabs.loneNewTab(tab.id) ? closeOnMiddleClick(() => tabs.close(tab.id)) : {}}
+          {...!tabs.loneNewTab(tab.id) ? closeOnMiddleClick(() => tabs.close(tab.id)) : {}}
         >
           <FavIcon
             image={favicons.image(tab.icon)}
@@ -195,11 +223,16 @@
             fallback={tabFallbackIcon(tab.content)}
             notched={!!tab.audio}
           />
-          {#if !kept}
-            <bdi data-zephium-tab-label={owned || undefined}>{tab.title}</bdi>
-            {#if !tab.title}<span>{m.untitled_tab()}</span>{/if}
-          {/if}
+          <bdi class:sr-only={kept} data-zephium-tab-label>{tab.title}</bdi>
+          {#if !tab.title && !kept}<span>{m.untitled_tab()}</span>{/if}
         </button>
+        {#if tab.capture}
+          <CaptureControl
+            site={tab.url ?? tab.title}
+            capture={tab.capture}
+            onOpen={(x, y) => tabs.openMediaMenu(tab.id, x, y)}
+          />
+        {/if}
         {#if tab.audio}
           <AudioControl
             audio={tab.audio}
@@ -247,6 +280,7 @@
   .strip {
     flex: 0 0 36px;
     gap: 4px;
+    padding-inline-end: 24px;
     margin-block-end: 8px;
   }
 
@@ -261,7 +295,7 @@
   ul {
     flex: 0 1 auto;
     gap: 4px;
-    padding: 2px;
+    padding-inline: 2px;
     margin: 0;
     overflow-x: auto;
     scrollbar-width: none;
@@ -270,13 +304,18 @@
 
   li {
     position: relative;
-    flex: 1 1 208px;
-    max-inline-size: 208px;
-    min-inline-size: 112px;
-    block-size: 32px;
+    flex: 1 1 224px;
+    max-inline-size: 224px;
+    min-inline-size: 84px;
+    overflow: visible;
+    block-size: var(--tab-height);
     border-radius: var(--radius-row);
     color: var(--color-label-secondary);
     transition: background-color var(--motion-fast) var(--ease-out);
+  }
+
+  li[data-strip-capture] {
+    min-inline-size: 112px;
   }
 
   .kept {
@@ -288,6 +327,10 @@
   .add:hover,
   .close:hover {
     background: var(--row-hover);
+  }
+
+  .grouped {
+    box-shadow: inset 0 2px var(--color-accent);
   }
 
   li.active {

@@ -2533,7 +2533,12 @@ pub(crate) fn apply_chrome_presentation(
       const address = document.querySelector("[data-zephium-address]");
       if (!(address instanceof HTMLInputElement)) return rejected;
       let expected = "";
-      try {{ expected = new URL(tab.url).host; }} catch (_) {{ return rejected; }}
+      try {{
+        const parsed = new URL(tab.url);
+        parsed.username = parsed.password = "";
+        expected = address.hasAttribute("data-full-address") && ["http:", "https:"].includes(parsed.protocol)
+          ? parsed.href : parsed.host;
+      }} catch (_) {{ return rejected; }}
       if (address.value !== expected) {{
         address.value = expected;
         address.dispatchEvent(new Event("input", {{ bubbles: true }}));
@@ -2603,7 +2608,14 @@ pub(crate) fn restore_browser_chrome(
         const failed = !!failure && (failure.covers_page || (!active.loading && (!active.url || active.availability?.state === 'sleeping')));
         const shown = failed ? failure.url : active.url;
         let host = '';
-        try {{ host = shown ? new URL(shown).host : ''; }} catch {{ return ''; }}
+        try {{
+          if (shown) {{
+            const parsed = new URL(shown);
+            parsed.username = parsed.password = "";
+            host = address.hasAttribute("data-full-address") && ["http:", "https:"].includes(parsed.protocol)
+              ? parsed.href : parsed.host;
+          }}
+        }} catch {{ return ''; }}
         if (address.value !== host) {{ address.value = host; address.dispatchEvent(new Event('input', {{ bubbles: true }})); }}
         if (address.value !== host) return '';
         if (!!document.querySelector('[data-zephium-new-tab]') !== ((active.content ?? 'web') === 'web' && !active.url && !active.loading && !failed)) return '';
@@ -6588,6 +6600,7 @@ fn build_menu(
     let bookmarks = SubmenuBuilder::new(handle, menu_text::label("Bookmarks"))
         .item(&item("bookmark.add")?)
         .item(&item("tool.bookmarks")?)
+        .item(&item("bookmark.toggleBar")?)
         .build()?;
     let spaces = spaces::build_menu_section(handle, overrides)?;
     let window = SubmenuBuilder::new(handle, menu_text::label("Window"))
@@ -7092,6 +7105,7 @@ fn build_profile_menu(
     let history = item("tool.history")?;
     let downloads = item("tool.downloads")?;
     let bookmarks = item("tool.bookmarks")?;
+    let bookmark_bar = item("bookmark.toggleBar")?;
     let extensions = MenuItemBuilder::with_id("extensions.manage", menu_text::label("Extensions…"))
         .build(handle)?;
     let third = PredefinedMenuItem::separator(handle)?;
@@ -7109,6 +7123,7 @@ fn build_profile_menu(
         &history,
         &downloads,
         &bookmarks,
+        &bookmark_bar,
         &extensions,
         &third,
         &settings,
@@ -10348,12 +10363,10 @@ mod tests {
             );
         }
         let strip = crate::frame_sources::SRC_FEATURES_HORIZONTAL_TABS_SVELTE;
-        assert!(strip.contains("data-zephium-tab-id={owned ? tab.id : undefined}"));
-        assert!(strip.contains(r#"data-zephium-tab-url={owned ? (tab.url ?? "") : undefined}"#));
-        assert!(strip.contains(
-            "data-zephium-projection-revision={owned ? tab.projection_revision : undefined}"
-        ));
-        assert!(strip.contains("data-zephium-tab-label={owned || undefined}>{tab.title}"));
+        assert!(strip.contains("data-zephium-tab-id={tab.id}"));
+        assert!(strip.contains(r#"data-zephium-tab-url={tab.url ?? ""}"#));
+        assert!(strip.contains("data-zephium-projection-revision={tab.projection_revision}"));
+        assert!(strip.contains("data-zephium-tab-label>{tab.title}"));
         assert!(row.contains("data-zephium-tab-id={tab.id}"));
         assert!(row.contains(r#"data-zephium-tab-url={tab.url ?? ""}"#));
         assert!(row.contains("data-zephium-projection-revision={tab.projection_revision}"));

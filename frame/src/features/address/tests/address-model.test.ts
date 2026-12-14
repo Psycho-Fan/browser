@@ -8,7 +8,15 @@ describe("address presentation", () => {
     );
   });
 
-  it("preserves the complete authoritative URL only for explicit editing", () => {
+  it("shows paths in the toolbar without echoing URL credentials or opaque data", () => {
+    expect(restingAddress("https://a:b@example.com/path?q=1#top", true)).toBe(
+      "https://example.com/path?q=1#top",
+    );
+    expect(restingAddress("data:text/plain,abc", true)).toBe("");
+    expect(restingAddress("invalid", true)).toBe("");
+  });
+
+  it("preserves the complete authoritative URL for explicit editing", () => {
     const url = "https://example.com/path?q=1";
     expect(editingAddress(url)).toBe(url);
   });

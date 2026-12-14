@@ -10,6 +10,18 @@
   // never a startup request.
   const loadNotesPage = () => import("$features/notes").then((notes) => notes.loadNotesPage());
   import LazyView from "$shared/ui/LazyView";
+  import { fullscreen } from "$shared/lib/fullscreen.svelte";
+  import { holdChromeModal } from "$domain/surface";
+  import { settle } from "$domain/operations";
+  import IconButton from "$shared/ui/IconButton";
+  import {
+    Bookmark02Icon,
+    Download01Icon,
+    MusicNote01Icon,
+    PuzzleIcon,
+    Settings05Icon,
+    UserCircleIcon,
+  } from "@hugeicons/core-free-icons";
   import { commands, type TabView } from "$shared/ipc/bindings";
   import { newTabImage } from "$session/newtab-background.svelte";
   import SkyLight from "./SkyLight.svelte";
@@ -64,14 +76,15 @@
     PrivateBar,
     PrivateReturn,
     Sidebar,
+    SidebarHeader,
     SidebarSearch,
     SidebarNotice,
     UtilityTray,
   } from "$features/sidebar";
-  import { IS_WINDOWS } from "$shared/platform";
+  import { IS_MAC, IS_WINDOWS } from "$shared/platform";
   import { installChromeMenu } from "$shared/lib/chrome-menu";
   import { tabs } from "$domain/tabs";
-  import { preferences } from "$domain/preferences";
+  import { preferences, toolbarOrder } from "$domain/preferences";
   /** The new tab field's menu, kept out of the graph the launcher shares. */
   const loadMenu = () => import("$shared/ui/Menu");
   /** New Note, from the menu or its shortcut: a note starts where notes are open. */
@@ -244,8 +257,57 @@
   let toolPage = $derived(browserPage.toolPage());
   let besideRail = $derived(paneled || toolPage);
   let incognito = $derived(tabs.profile()?.kind === "incognito");
-  let showBars = $derived(browserPage.currentPage() === null && !isHidden());
+  let showBars = $derived(browserPage.currentPage() === null);
   let horizontal = $derived(showBars && preferences.value("ui.tab-layout") === "horizontal");
+  const buttons = $derived(toolbarOrder(preferences.value("ui.toolbar")));
+  let toolbarWidth = $state(0);
+  let mediaOpen = $state(false);
+  let downloading = $state(false);
+  const audioTabs = $derived(tabs.tabs().filter((tab) => tab.audio));
+  let drawer = $state<HTMLDialogElement>();
+  let adding = $state(false);
+
+  async function addBookmark() {
+    if (adding) return;
+    const owner = tabs.profile()?.id;
+    adding = true;
+    try {
+      const result = await settle(commands.runCommand("bookmark.add"));
+      if (result.outcome === "failed" || result.outcome === "rejected") throw new Error();
+    } catch {
+      if (owner === tabs.profile()?.id) notices.show(m.bookmarks_unavailable());
+    } finally {
+      adding = false;
+    }
+  }
+
+  function dismissDrawer() {
+    if (mediaOpen) mediaOpen = false;
+    else toolHost.close();
+  }
+
+  $effect(() => {
+    if (!showBars || !mediaPlayer.view() || toolHost.activeTool()) mediaOpen = false;
+  });
+  $effect(() => {
+    const panel = drawer;
+    if (!panel) return;
+    const release = holdChromeModal();
+    if (!panel.open) panel.showModal();
+    return () => {
+      panel.close();
+      release();
+    };
+  });
+  // A bookmark picked in a modal drawer must return the page to the native stage.
+  $effect(() => {
+    if (!horizontal || toolHost.activeTool() !== "bookmarks") return;
+    const owner = tabs.activeId();
+    const url = tabs.activeTab()?.url;
+    return () => {
+      if (owner !== tabs.activeId() || url !== tabs.activeTab()?.url) toolHost.close();
+    };
+  });
   let bookmarkOwner = $derived(
     showBars && !incognito && preferences.value("ui.bookmark-bar") === "true"
       ? tabs.profile()?.id
@@ -454,8 +516,10 @@
      first time there is one. -->
 {#snippet player(
   compact: boolean,
+  onshow?: () => void,
 )}{#if mediaPlayer.view()}{#await loadMediaPlayer() then { default: MediaPlayer }}<MediaPlayer
         {compact}
+        {onshow}
       />{/await}{/if}{/snippet}
 
 <!-- The chrome view starts at the window's corner in every shape and draws
@@ -470,174 +534,243 @@
   data-private={incognito || undefined}
 >
   {#if !newTabImage()}<SkyLight shown={skyShown} />{/if}
-  <Sidebar
-    >{#snippet browserBody(compact, sidebarVisible)}
-      {#if compact && (inWork || besideRail)}
-        {#if !inWork && !(toolPage && !paneled)}<AddressField {compact} /><StoreInstallRail />{/if}
-        {#if paneled && IS_WINDOWS}
-          {#if browserPage.currentPage() === "settings"}<ModeTabs compact standalone />{/if}
-          <div class="rail-search"><SidebarSearch /></div>
-        {:else if paneled}<ModeTabs compact standalone />{/if}
-      {:else if compact}<AddressField {compact} /><StoreInstallRail />
-      {:else if !incognito && preferences.enabled("work")}<div class="sidebar-head">
-          <ModeTabs />
-        </div>{/if}
-      <!-- One column in both environments: only what it lists changes, and the
-           new list settles in where the old one was. -->
-      {#key inWork}<div class="sidebar-mode-body" data-arriving={modeSwitched}>
-          {#if compact}
-            <TabRail
-              entries={besideRail && !inWork ? railCurrent : railTabs}
-              closable={railClosable}
-              onSelect={selectTab}
-              switcher={besideRail && !inWork ? openSwitcher : undefined}
-              spaces={!inWork}
-              roomy={besideRail || inWork}
-            />
-          {:else}
-            <!--
-            The switch sits above the address field because it governs the
-            whole column, field included; the tray rides the field itself,
-            because everything in it acts on the page the field names.
-          -->
-            <AddressField {compact} {sidebarVisible}>
-              {#snippet trailing(page)}
-                <UtilityTray
-                  label={page === null
-                    ? m.utilities()
-                    : page.warning
-                      ? m.site_info_label_status({ status: page.warning })
-                      : m.site_info_label()}
-                  warning={page?.warning}
-                >
-                  {#snippet children(open)}
-                    {#snippet siteHead(name: string | null, control?: Snippet)}
-                      <SiteHead {page} label={name}>{@render control?.()}</SiteHead>
-                    {/snippet}
-                    <BlockerShield {open} head={page ? siteHead : undefined} />
-                    <ExtensionsSection />
-                    <SiteDetails {page} {open} />
-                  {/snippet}
-                </UtilityTray>
-              {/snippet}
-            </AddressField>
-            <!-- Work floats its page over the whole window, sidebar included. -->
-            {#if !inWork}<SidebarPagePermission />{/if}
+  {#if !horizontal}
+    <Sidebar
+      >{#snippet browserBody(compact, sidebarVisible)}
+        {#if compact && (inWork || besideRail)}
+          {#if !showBars && !inWork && !(toolPage && !paneled)}<AddressField {compact} /><StoreInstallRail />{/if}
+          {#if paneled && IS_WINDOWS}
+            {#if browserPage.currentPage() === "settings"}<ModeTabs compact standalone />{/if}
+            <div class="rail-search"><SidebarSearch /></div>
+          {:else if paneled}<ModeTabs compact standalone />{/if}
+        {:else if compact}{#if !showBars}<AddressField {compact} /><StoreInstallRail />{/if}
+        {:else if !incognito && preferences.enabled("work")}<div class="sidebar-head">
+            <ModeTabs />
+          </div>{/if}
+        <!-- One column in both environments: only what it lists changes, and the
+             new list settles in where the old one was. -->
+        {#key inWork}<div class="sidebar-mode-body" data-arriving={modeSwitched}>
+            {#if compact}
+              <TabRail
+                entries={besideRail && !inWork ? railCurrent : railTabs}
+                closable={railClosable}
+                onSelect={selectTab}
+                switcher={besideRail && !inWork ? openSwitcher : undefined}
+                spaces={!inWork}
+                roomy={besideRail || inWork}
+              />
+            {:else}
+              <!-- Internal pages keep their original address host. -->
+              {#if !showBars}<AddressField {compact} {sidebarVisible} />{/if}
+              <!-- Work floats its page over the whole window, sidebar included. -->
+              {#if !inWork}<SidebarPagePermission />{/if}
 
-            <HidingBar />
-            {#if splitting}<div class="flex shrink-0 items-center gap-1 px-3 pb-1">
-                <p class="flex-1 text-[12px] text-accent" aria-live="polite">{m.choose_split()}</p>
-                <Button variant="ghost" bind:ref={splitCancel} onclick={() => finishSplit()}
-                  >{m.action_cancel()}</Button
+              <HidingBar />
+              {#if splitting}<div class="flex shrink-0 items-center gap-1 px-3 pb-1">
+                  <p class="flex-1 text-[12px] text-accent" aria-live="polite">{m.choose_split()}</p>
+                  <Button variant="ghost" bind:ref={splitCancel} onclick={() => finishSplit()}
+                    >{m.action_cancel()}</Button
+                  >
+                </div>{/if}
+              <SidebarBody
+                bind:this={sidebarBody}
+                pinned={tree.pinned}
+                today={sidebarToday}
+                {splitting}
+                onSelect={selectTab}
+              >
+                {#snippet extras()}{#if !showBars}<PinnedExtensions />{/if}{/snippet}
+              </SidebarBody>
+              <!-- Brief notices and downloads sit at the foot of the column, by the dock. -->
+              <SidebarNotice />
+              {#if tabs.profile()?.id}<DownloadStatus
+                  profile={tabs.profile()!.id}
+                  onopen={() => toolHost.open("downloads")}
+                />{/if}
+              <UpdateNotice view="cards" />
+              <PrivateReturn />
+              {@render player(false)}
+            {/if}
+          </div>{/key}
+      {/snippet}{#snippet dock(
+        compact,
+      )}{#snippet accountFoot()}{#await loadAccountButton() then { default: AccountButton }}<AccountButton
+              name={tabs.profile()?.name ?? ""}
+            />{/await}{/snippet}{#if compact && incognito}{@render player(true)}<PrivateBar
+            compact
+          />{:else if compact}{@render player(true)}{#if tabs.profile()?.id && !inWork}<DownloadPulse
+              profile={tabs.profile()?.id ?? ""}
+            />{/if}<PrivateReturn compact /><UpdateNotice view="glyph" onabout={openAbout} /><Dock
+            compact
+            roomy={besideRail}
+            tools={!inWork}
+            foot={inWork ? accountFoot : undefined}
+          >
+            {#snippet sites()}<EssentialsRail
+                entries={railEssentials}
+                onSelect={selectTab}
+              />{/snippet}
+          </Dock>{:else if incognito}
+          <!-- A private window keeps nothing, so it has no tools or kept sites;
+               its foot names the scope and closes it. -->
+          <PrivateBar />{:else}<Dock>
+            {#snippet above()}
+              <div
+                class="dock-sites"
+                data-essentials-drop
+                data-over={tabDrag.overEssentials()}
+                hidden={keptAbove.length === 0}
+              >
+                <TabList
+                  entries={keptAbove}
+                  section="favorites"
+                  variant="essentials"
+                  columns={dockColumns}
+                  label={m.essentials()}
+                  {splitting}
+                  onSelect={selectOutsideTree}
+                  >{#snippet essentialTile(props)}<EssentialTile {...props} />{/snippet}</TabList
                 >
-              </div>{/if}
-            <SidebarBody
-              bind:this={sidebarBody}
-              pinned={tree.pinned}
-              today={sidebarToday}
-              {splitting}
-              onSelect={selectTab}
-            >
-              {#snippet extras()}<PinnedExtensions />{/snippet}
-            </SidebarBody>
-            <!-- Brief notices and downloads sit at the foot of the column, by the dock. -->
-            <SidebarNotice />
-            {#if tabs.profile()?.id}<DownloadStatus
-                profile={tabs.profile()!.id}
-                onopen={() => toolHost.open("downloads")}
-              />{/if}
-            <UpdateNotice view="cards" />
-            <PrivateReturn />
-            {@render player(false)}
-          {/if}
-        </div>{/key}
-    {/snippet}{#snippet dock(
-      compact,
-    )}{#snippet accountFoot()}{#await loadAccountButton() then { default: AccountButton }}<AccountButton
-            name={tabs.profile()?.name ?? ""}
-          />{/await}{/snippet}{#if compact && incognito}{@render player(true)}<PrivateBar
-          compact
-        />{:else if compact}{@render player(true)}{#if tabs.profile()?.id && !inWork}<DownloadPulse
-            profile={tabs.profile()?.id ?? ""}
-          />{/if}<PrivateReturn compact /><UpdateNotice view="glyph" onabout={openAbout} /><Dock
-          compact
-          roomy={besideRail}
-          tools={!inWork}
-          foot={inWork ? accountFoot : undefined}
-        >
-          {#snippet sites()}<EssentialsRail
-              entries={railEssentials}
-              onSelect={selectTab}
-            />{/snippet}
-        </Dock>{:else if incognito}
-        <!-- A private window keeps nothing, so it has no tools or kept sites;
-             its foot names the scope and closes it. -->
-        <PrivateBar />{:else}<Dock>
-          {#snippet above()}
-            <div
-              class="dock-sites"
-              data-essentials-drop
-              data-over={tabDrag.overEssentials()}
-              hidden={keptAbove.length === 0}
-            >
-              <TabList
-                entries={keptAbove}
-                section="favorites"
-                variant="essentials"
-                columns={dockColumns}
-                label={m.essentials()}
-                {splitting}
-                onSelect={selectOutsideTree}
-                >{#snippet essentialTile(props)}<EssentialTile {...props} />{/snippet}</TabList
+              </div>
+            {/snippet}
+            {#snippet sites()}
+              <div
+                class="dock-sites"
+                bind:clientWidth={sitesWidth}
+                data-essentials-drop
+                data-over={tabDrag.overEssentials()}
+                data-empty={tree.favorites.length === 0}
               >
-            </div>
-          {/snippet}
-          {#snippet sites()}
-            <div
-              class="dock-sites"
-              bind:clientWidth={sitesWidth}
-              data-essentials-drop
-              data-over={tabDrag.overEssentials()}
-              data-empty={tree.favorites.length === 0}
-            >
-              {#if tree.favorites.length === 0}<span class="dock-sites-hint"
-                  >{m.essential_drop_hint()}</span
-                >{/if}
-              <TabList
-                entries={keptBeside}
-                section="favorites"
-                variant="essentials"
-                label={m.essentials()}
-                {splitting}
-                onSelect={selectOutsideTree}
-                >{#snippet essentialTile(props)}<EssentialTile {...props} />{/snippet}</TabList
-              >
-            </div>
-            {#if tabDrag.moveFailed()}<p class="sidebar-move-error" role="alert">
-                {m.essential_move_failed()}
-              </p>{/if}
-          {/snippet}
-        </Dock>{/if}{/snippet}{#snippet settingsNavigation()}<SettingsNavigation
-      />{/snippet}{#snippet toolPanel(kind)}<LazyView
-        loader={loadToolSlot}
-        loadingLabel={m.surface_loading()}
-        failureLabel={m.surface_render_failed()}
-        retryLabel={m.surface_retry()}
-        >{#snippet children(View)}<View
-            tool={kind}
-            profile={tabs.profile()?.id ?? "unbound"}
-            onclose={toolHost.close}
-          />{/snippet}</LazyView
-      >{/snippet}</Sidebar
-  >
-  <div class="stage-column">
+                {#if tree.favorites.length === 0}<span class="dock-sites-hint"
+                    >{m.essential_drop_hint()}</span
+                  >{/if}
+                <TabList
+                  entries={keptBeside}
+                  section="favorites"
+                  variant="essentials"
+                  label={m.essentials()}
+                  {splitting}
+                  onSelect={selectOutsideTree}
+                  >{#snippet essentialTile(props)}<EssentialTile {...props} />{/snippet}</TabList
+                >
+              </div>
+              {#if tabDrag.moveFailed()}<p class="sidebar-move-error" role="alert">
+                  {m.essential_move_failed()}
+                </p>{/if}
+            {/snippet}
+          </Dock>{/if}{/snippet}{#snippet settingsNavigation()}<SettingsNavigation
+        />{/snippet}{#snippet toolPanel(kind)}<LazyView
+          loader={loadToolSlot}
+          loadingLabel={m.surface_loading()}
+          failureLabel={m.surface_render_failed()}
+          retryLabel={m.surface_retry()}
+          >{#snippet children(View)}<View
+              tool={kind}
+              profile={tabs.profile()?.id ?? "unbound"}
+              onclose={toolHost.close}
+            />{/snippet}</LazyView
+        >{/snippet}</Sidebar
+    >
+  {/if}
+  <div class="stage-column" class:lights={IS_MAC && !fullscreen() && (horizontal || isHidden())}>
     {#if horizontal}
       {#key JSON.stringify([tabs.profile()?.id, tabs.activeSpaceId()])}
         <HorizontalTabs {tree} {stripIds} onSelect={selectOutsideTree} />
       {/key}
     {/if}
+    {#if showBars}
+      <div
+        class="browser-toolbar"
+        class:caption-gap={IS_WINDOWS && !horizontal}
+        style:--tray-top={horizontal ? "92px" : "48px"}
+        bind:clientWidth={toolbarWidth}
+        data-tauri-drag-region
+      >
+        <SidebarHeader compact={false}>
+          {#snippet toolbar()}
+            {#if !incognito && toolbarWidth >= 500}
+              <IconButton
+                icon={Bookmark02Icon}
+                label={m.command_bookmark_add()}
+                disabled={!tabs.activeTab()?.url}
+                pending={adding}
+                onclick={() => void addBookmark()}
+              />
+            {/if}
+            <div class="min-w-0 flex-1">
+              <AddressField toolbar>
+                {#snippet trailing(page)}
+                  <UtilityTray toolbar
+                    label={page === null
+                      ? m.utilities()
+                      : page.warning
+                        ? m.site_info_label_status({ status: page.warning })
+                        : m.site_info_label()}
+                    warning={page?.warning}
+                  >
+                    {#snippet children(open)}
+                      {#snippet siteHead(name: string | null, control?: Snippet)}
+                        <SiteHead {page} label={name}>{@render control?.()}</SiteHead>
+                      {/snippet}
+                      <BlockerShield {open} head={page ? siteHead : undefined} />
+                      <ExtensionsSection />
+                      <SiteDetails {page} {open} />
+                    {/snippet}
+                  </UtilityTray>
+                {/snippet}
+              </AddressField>
+            </div>
+            <StoreInstallRail />
+            {#if toolbarWidth >= 600}<SidebarSearch />{/if}
+            {#if toolbarWidth >= 680}<PinnedExtensions />{/if}
+            {#each buttons as action (action)}
+              {#if action === "extensions" && !incognito && toolbarWidth >= 460}
+                <IconButton
+                  icon={PuzzleIcon}
+                  label={m.webext_page_title()}
+                  onclick={() => void browserPage.open("extensions")}
+                />
+              {:else if action === "downloads" && !incognito && toolbarWidth >= 400}
+                <span class:downloading>
+                  <IconButton
+                    icon={Download01Icon}
+                    label={m.menu_downloads()}
+                    active={toolHost.activeTool() === "downloads"}
+                    onclick={() =>
+                      toolHost.activeTool() === "downloads"
+                        ? toolHost.close()
+                        : toolHost.open("downloads")}
+                  />
+                </span>
+              {:else if action === "media" && mediaPlayer.view() && toolbarWidth >= 380}
+                <IconButton
+                  icon={MusicNote01Icon}
+                  label={m.media_player()}
+                  haspopup="dialog"
+                  onclick={() => {
+                    toolHost.close();
+                    mediaOpen = true;
+                  }}
+                />
+              {:else if action === "account" && toolbarWidth >= 760 && !incognito}
+                <IconButton
+                  icon={UserCircleIcon}
+                  label={m.section_profiles()}
+                  onclick={() => {
+                    handleNativeSection("settings.section.profiles");
+                    void browserPage.open("settings");
+                  }}
+                />
+              {:else if action === "settings" && toolbarWidth >= 540 && !incognito}
+                <IconButton icon={Settings05Icon} label={m.settings_title()} onclick={openSettings} />
+              {/if}
+            {/each}
+          {/snippet}
+        </SidebarHeader>
+      </div>
+    {/if}
     {#if bookmarkOwner}
-      <div class="bookmark-slot" class:caption-gap={IS_WINDOWS && !horizontal}>
+      <div class="bookmark-slot">
         {#key bookmarkOwner}
           {@const owner = bookmarkOwner}
           <LazyView
@@ -651,6 +784,20 @@
               />{/snippet}</LazyView
           >
         {/key}
+      </div>
+    {/if}
+    {#if horizontal}
+      {#if tabs.profile()?.id && !incognito}
+        <DownloadPulse profile={tabs.profile()!.id} onactivity={(active) => (downloading = active)} />
+      {/if}
+      <div class="strip-notice">
+        <SidebarNotice />
+        <HidingBar />
+        {#if splitting}
+          <Button variant="ghost" bind:ref={splitCancel} onclick={() => finishSplit()}>
+            {m.action_cancel()}
+          </Button>
+        {/if}
       </div>
     {/if}
     {#if browserPage.navigationFailed()}<div class="navigation-error" role="alert">
@@ -825,6 +972,57 @@
     {/if}
   </div>
 </div>
+{#if mediaOpen || (horizontal && toolHost.activeTool())}
+  {@const kind = toolHost.activeTool()}
+  <dialog
+    bind:this={drawer}
+    class="toolbar-drawer"
+    class:media={mediaOpen}
+    aria-label={mediaOpen ? m.media_player() : m.utilities()}
+    oncancel={dismissDrawer}
+    onpointerdown={(event) => {
+      if (event.target !== event.currentTarget) return;
+      const rect = event.currentTarget.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right ||
+          event.clientY < rect.top || event.clientY > rect.bottom) dismissDrawer();
+    }}
+  >
+    {#if mediaOpen}
+      {@render player(false, dismissDrawer)}
+      {#each audioTabs as tab (tab.id)}
+        {#if tab.id !== mediaPlayer.view()?.tab_id}
+          <div class="flex items-center gap-1">
+            <button
+              type="button"
+              class="min-w-0 flex-1 truncate text-start"
+              title={tab.title}
+              onclick={() => selectOutsideTree(tab.id)}
+            >{tab.title || m.untitled_tab()}</button>
+            {#if tab.audio?.can_mute}
+              {@const muted = tab.audio.muted}
+              <Button variant="ghost" onclick={() => void tabs.setMuted(tab.id, !muted)}>
+                {muted ? m.tab_unmute() : m.tab_mute()}
+              </Button>
+            {/if}
+          </div>
+        {/if}
+      {/each}
+      <Button variant="ghost" onclick={dismissDrawer}>{m.tool_close()}</Button>
+    {:else if kind}
+      <LazyView
+        loader={loadToolSlot}
+        loadingLabel={m.surface_loading()}
+        failureLabel={m.surface_render_failed()}
+        retryLabel={m.surface_retry()}
+        >{#snippet children(View)}<View
+            tool={kind}
+            profile={tabs.profile()?.id ?? "unbound"}
+            onclose={toolHost.close}
+          />{/snippet}</LazyView
+      >
+    {/if}
+  </dialog>
+{/if}
 {#if ClearSiteData}<ClearSiteData />{/if}
 
 <style>
@@ -834,6 +1032,90 @@
     flex-direction: column;
     min-width: 0;
     min-height: 0;
+  }
+
+  .downloading {
+    position: relative;
+  }
+
+  .downloading::after {
+    position: absolute;
+    inset-inline: 5px;
+    inset-block-end: 0;
+    block-size: 2px;
+    border-radius: var(--radius-capsule);
+    background: var(--color-accent);
+    content: "";
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .downloading::after {
+      animation: transfer-pulse 900ms ease-in-out infinite alternate;
+    }
+  }
+
+  @keyframes transfer-pulse {
+    from {
+      opacity: 0.45;
+      transform: scaleX(0.35);
+    }
+  }
+
+  .browser-toolbar {
+    display: grid;
+    align-content: center;
+    grid-template-columns: minmax(0, 1fr);
+    flex: 0 0 36px;
+    min-block-size: 0;
+    margin-block-end: 8px;
+  }
+
+  .shell:has(> :global(.browser-sidebar:not([data-hidden]))) .browser-toolbar {
+    /* On a narrow window use the vacant part of the vertical header.
+       The rail toggle and system lights keep the leading edge. */
+    margin-inline-start: min(8px, calc(100% - 480px));
+    position: relative;
+  }
+
+  .lights > :global(.strip),
+  .lights > .browser-toolbar:first-child {
+    padding-left: var(--traffic-light-inset);
+  }
+
+  .toolbar-drawer {
+    position: fixed;
+    inset: 96px 12px auto auto;
+    margin: 0;
+    padding: 8px;
+    inline-size: min(388px, 94vw);
+    block-size: min(600px, calc(100vh - 112px));
+    border: 0;
+    border-radius: var(--content-radius);
+    background: var(--sidebar-card);
+    box-shadow: var(--shadow-overlay);
+    color: var(--color-text);
+  }
+
+  .toolbar-drawer.media {
+    block-size: auto;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .toolbar-drawer[open] {
+      animation: mode-body-in 150ms var(--ease-out) backwards;
+    }
+  }
+
+  .strip-notice {
+    position: absolute;
+    inset-block-start: 8px;
+    inset-inline-end: 156px;
+    max-inline-size: 280px;
+  }
+
+  .stage-column:has(> :global(.strip)) > main {
+    padding-inline-start: 0;
   }
 
   .bookmark-slot {

@@ -1,16 +1,20 @@
 <script lang="ts">
   import { tick, type Snippet } from "svelte";
-  import { Alert02Icon, Settings05Icon } from "@hugeicons/core-free-icons";
+  import { Alert02Icon, Settings05Icon, Shield01Icon } from "@hugeicons/core-free-icons";
+  import { blocker, siteMenuState } from "$domain/blocker";
+  import { holdChromeModal } from "$domain/surface";
   import Icon from "$shared/ui/Icon";
   import Disclosure from "$shared/ui/Disclosure";
 
   let {
+    toolbar = false,
     label,
     warning = null,
     children,
     onopen,
     onclose,
   }: {
+    toolbar?: boolean;
     label: string;
     /** What is wrong with the page in front. The glyph then stays in view as
      *  a warning instead of waiting for the pointer. */
@@ -23,6 +27,27 @@
 
   let open = $state(false);
   let body = $state<HTMLElement>();
+  $effect(() => {
+    if (!toolbar || !open || !body) return;
+    const panel = body.parentElement;
+    const trigger = panel?.previousElementSibling;
+    if (!panel || !trigger) return;
+    const release = holdChromeModal();
+    const update = () => {
+      const rect = trigger.getBoundingClientRect();
+      const rtl = getComputedStyle(trigger).direction === "rtl";
+      const end = rtl ? rect.left : window.innerWidth - rect.right;
+      const limit = window.innerWidth - panel.offsetWidth - 8;
+      panel.style.setProperty("--tray-end", Math.max(8, Math.min(end, limit)) + "px");
+    };
+    update();
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("resize", update);
+      release();
+    };
+  });
+  let protectedSite = $derived(toolbar && siteMenuState(blocker.status()).siteProtected);
 
   // The panel takes the keyboard when it opens, so Escape closes it from
   // wherever it was opened, and after a control in it goes.
@@ -48,14 +73,18 @@
 -->
 <Disclosure
   {label}
-  triggerTitle={warning ?? undefined}
+  triggerTitle={warning ?? label}
   triggerClass={warning ? "utilities-trigger utilities-warning" : "utilities-trigger"}
   panelClass="utilities-panel sidebar-softens"
   align="end"
   onopen={opened}
   onclose={closed}
 >
-  {#snippet trigger()}<Icon icon={warning ? Alert02Icon : Settings05Icon} size={15} />{/snippet}
+  {#snippet trigger()}
+    <span class:protected={protectedSite && !warning}>
+      <Icon icon={warning ? Alert02Icon : toolbar ? Shield01Icon : Settings05Icon} size={16} />
+    </span>
+  {/snippet}
   <div class="tray-body" data-tray-body tabindex="-1" bind:this={body}>
     {@render children(open)}
   </div>
@@ -134,6 +163,22 @@
     max-block-size: calc(100vh - 120px);
     padding: var(--menu-pad);
     overflow-y: auto;
+  }
+
+  .protected {
+    color: var(--color-accent);
+  }
+
+  :global(.browser-toolbar .utilities-trigger) {
+    opacity: 1;
+  }
+
+  :global(.browser-toolbar .utilities-panel.ui-disclosure-panel) {
+    min-width: 0;
+    inline-size: min(352px, 90vw);
+    position: fixed;
+    inset-block-start: var(--tray-top);
+    inset-inline-end: var(--tray-end, 16px);
   }
 
   .tray-body {

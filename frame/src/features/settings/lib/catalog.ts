@@ -206,6 +206,12 @@ export const fields = {
     section: "appearance",
     label: m.bookmark_bar,
     description: m.bookmark_bar_help,
+    initial: true,
+  },
+  "ui.bookmark-icons": {
+    section: "appearance",
+    label: m.bookmark_icons,
+    description: m.bookmark_icons_help,
     initial: false,
   },
   "ui.corners": {
@@ -299,11 +305,24 @@ export const fields = {
     description: m.pref_ntp_tasks_help,
     initial: true,
   },
+  "ui.toolbar": {
+    section: "appearance",
+    label: m.toolbar_actions,
+    description: m.toolbar_actions_help,
+    initial: "extensions,downloads,media,account,settings",
+  },
+  "ui.tab-height": {
+    section: "tabs",
+    label: m.tab_height,
+    description: m.tab_height_help,
+    initial: "32",
+    options: ["28", "32", "36"].map((value) => ({ value, label: () => value + " px" })),
+  },
   "ui.tab-layout": {
     section: "tabs",
     label: m.tabs_layout,
     description: m.tabs_layout_help,
-    initial: "vertical",
+    initial: "horizontal",
     options: [
       { value: "vertical", label: m.tabs_layout_vertical },
       { value: "horizontal", label: m.tabs_layout_horizontal },

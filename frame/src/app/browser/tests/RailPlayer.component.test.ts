@@ -1,5 +1,5 @@
 import "$styles/global.css";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { page } from "vitest/browser";
 import type { MediaPlayerView } from "$shared/ipc/bindings";
@@ -18,6 +18,7 @@ vi.mock("../WorkWorkspace.svelte", async () => await import("./StageStub.svelte"
 vi.mock("$shared/ipc/bindings", async () => {
   const { mockBindings } = await import("$shared/testing/bindings");
   return mockBindings({
+    searchShortcutDefaults: async () => [],
     pagePermissionCardHost: async () => {},
     tabsBootstrap: async () => {},
     sidebarSetHidden: async () => {},
@@ -26,10 +27,14 @@ vi.mock("$shared/ipc/bindings", async () => {
     settingSet: async () => ({ accepted: true, operation_id: null }),
     sidebarResize: async () => false,
     sidebarResizeGuide: async () => true,
-    settingGet: async () => null,
+    settingGet: async (key) => (key === "ui.tab-layout" ? "vertical" : null),
     keymapEntries: async () => [],
     mediaPlayer: async () => ({ accepted: true, operation_id: "player" }),
   });
+});
+
+beforeEach(async () => {
+  await preferences.init();
 });
 
 afterEach(() => {

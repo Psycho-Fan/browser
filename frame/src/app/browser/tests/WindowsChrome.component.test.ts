@@ -1,5 +1,6 @@
 import "$styles/global.css";
-import { afterEach, expect, test, vi } from "vitest";
+import { preferences } from "$domain/preferences";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { surface } from "$domain/surface";
 import { tabs } from "$domain/tabs";
@@ -10,6 +11,8 @@ vi.mock("$shared/platform", () => ({ IS_MAC: false, IS_WINDOWS: true }));
 vi.mock("$shared/ipc/bindings", async () => {
   const { mockBindings } = await import("$shared/testing/bindings");
   return mockBindings({
+    searchShortcutDefaults: async () => [],
+    settingGet: async (key) => (key === "ui.tab-layout" ? "vertical" : null),
     pagePermissionCardHost: async () => {},
     tabsBootstrap: async () => {},
     sidebarSetHidden: async () => {},
@@ -18,7 +21,12 @@ vi.mock("$shared/ipc/bindings", async () => {
   });
 });
 
+beforeEach(async () => {
+  await preferences.init();
+});
+
 afterEach(() => {
+  preferences.dispose();
   tools.close();
   surface.dispose();
   tabs.dispose();

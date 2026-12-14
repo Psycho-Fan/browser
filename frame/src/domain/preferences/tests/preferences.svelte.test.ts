@@ -526,8 +526,11 @@ it("restores browser layout and energy choices and resets them through native wr
   });
   const preferences = await import("../preferences.svelte");
   const choices = [
-    ["ui.tab-layout", "horizontal", "vertical"],
-    ["ui.bookmark-bar", "true", "false"],
+    ["ui.tab-layout", "vertical", "horizontal"],
+    ["ui.bookmark-bar", "false", "true"],
+    ["ui.bookmark-icons", "true", "false"],
+    ["ui.tab-height", "28", "32"],
+    ["ui.toolbar", "media,downloads", "extensions,downloads,media,account,settings"],
     ["ui.corners", "square", "default"],
     ["performance.energy", "true", "false"],
   ] as const;

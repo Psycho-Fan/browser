@@ -56,6 +56,10 @@ export function frameConfig(pages: readonly Page[]): UserConfig {
     build: {
       emptyOutDir: !later,
       target: "es2022",
+      // Keep the extension catalogue's small PNGs out of the manager JS.
+      // Other surfaces retain Vite's normal inlining policy.
+      assetsInlineLimit: (path) =>
+        path.replaceAll("\\", "/").includes("/features/webext/icons/") ? false : undefined,
       // Bundled assets have no network latency. Eagerly preloading the whole
       // module graph can overflow the native protocol's 32-request admission
       // limit before the main stylesheet loads. Native module imports schedule

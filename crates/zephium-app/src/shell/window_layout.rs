@@ -174,7 +174,7 @@ impl Shell {
         let chrome_layout = self.browser_layout(win, chrome_present);
         if !self.chrome.position(ChromeFrame {
             rect: chrome_layout.chrome,
-            fill_width: chrome_layout.content.is_none() || self.top_bars(win).visible(win.metrics),
+            fill_width: true,
             travel,
         }) {
             return NativeDispatch::Rejected;

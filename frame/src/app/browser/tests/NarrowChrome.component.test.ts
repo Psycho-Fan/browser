@@ -37,8 +37,8 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 450));
 // While a page is shown the chrome WebView is exactly the column's width. A
 // document wider than that view can be scrolled sideways by WebKit's focus
 // reveal, which slid the whole column left when the address field took focus.
-test("the column's document cannot scroll sideways in a column-wide view", async () => {
-  await page.viewport(240, 720);
+test("the toolbar cannot scroll sideways at minimum window width", async () => {
+  await page.viewport(680, 720);
   document.documentElement.dataset.theme = "dark";
   launch.dispose();
   await surface.init();
@@ -69,7 +69,7 @@ test("the column's document cannot scroll sideways in a column-wide view", async
   render(Shell);
   await settle();
   // Focused as the keyboard does: a click opens the launcher instead.
-  document.querySelector<HTMLInputElement>("aside input[data-zephium-address]")!.focus();
+  document.querySelector<HTMLInputElement>(".browser-toolbar input[data-zephium-address]")!.focus();
   await settle();
 
   const root = document.scrollingElement!;

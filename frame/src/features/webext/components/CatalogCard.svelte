@@ -9,7 +9,7 @@
 
 <li class="card">
   <span class="badge" aria-hidden="true">
-    <img src={entry.icon} alt="" />
+    <img loading="lazy" decoding="async" src={entry.icon} alt="" />
   </span>
   <span class="text">
     <span class="name">{entry.name}</span>

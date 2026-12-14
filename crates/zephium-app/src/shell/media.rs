@@ -1,7 +1,5 @@
-//! The sidebar's media player. A tab's page is watched from the moment it
-//! starts making sound until it has no media left; the player follows the
-//! latest of the focused profile's tabs to start playing that is not on
-//! screen. Runtime only, private tabs alike; agent pages have no tab.
+//! The toolbar follows the active media tab, then the latest session in
+//! the focused profile. Agent pages have no tab.
 
 use super::*;
 use zephium_core::item::TabContent;
@@ -41,27 +39,23 @@ impl Shell {
         }
     }
 
-    fn on_screen(&self, id: ItemId) -> bool {
-        self.windows.iter().any(|window| {
-            window.active == Some(id)
-                || window.splits.as_ref().is_some_and(|tree| tree.contains(id))
-        })
-    }
-
     fn shown_media(&self) -> Option<(ItemId, &MediaSnapshot, std::time::Instant)> {
-        let profile = self.windows.focused()?.profile;
+        let focused = self.windows.focused()?;
+        let profile = focused.profile;
         if self.profile_deletion_quarantines(profile) {
             return None;
         }
-        self.media.shown(
-            |id| {
-                self.items
-                    .tab(id)
-                    .is_some_and(|tab| tab.content == TabContent::Web && tab.has_view())
-                    && self.profile_of_item(id) == Some(profile)
-            },
-            |id| self.on_screen(id),
-        )
+        let eligible = |id| {
+            self.items
+                .tab(id)
+                .is_some_and(|tab| tab.content == TabContent::Web && tab.has_view())
+                && self.profile_of_item(id) == Some(profile)
+        };
+        // Selecting another audible tab moves transport controls to that
+        // session. Commands still have to match the currently projected id.
+        self.media
+            .shown(|id| Some(id) == focused.active && eligible(id), |_| false)
+            .or_else(|| self.media.shown(eligible, |_| false))
     }
 
     pub(super) fn media_player_tab(&self) -> Option<ItemId> {

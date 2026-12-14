@@ -100,8 +100,8 @@ pub(super) struct TabPreferences {
 impl Default for TabPreferences {
     fn default() -> Self {
         Self {
-            horizontal_tabs: false,
-            bookmark_bar: false,
+            horizontal_tabs: true,
+            bookmark_bar: true,
             new_position: NewTabPosition::default(),
             external_position: None,
             external_mini: true,

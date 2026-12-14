@@ -14,7 +14,10 @@
   import { clock, fraction } from "../lib/time";
   import { everyWhileVisible } from "$shared/lib/visible-interval";
 
-  let { compact = false }: { compact?: boolean } = $props();
+  let {
+    compact = false,
+    onshow,
+  }: { compact?: boolean; onshow?: () => void } = $props();
 
   // The disc is 36px and its ring a 1.5px stroke along its edge.
   const RING = 17.25;
@@ -38,7 +41,7 @@
 
   let hovered = $state(false);
   let focused = $state(false);
-  let expanded = $derived(hovered || focused);
+  let expanded = $derived(!!onshow || hovered || focused);
 
   function toggle() {
     if (player?.playing) mediaPlayer.pause();
@@ -125,7 +128,10 @@
           class="media-site"
           aria-label={m.media_show_tab({ title: player.title })}
           title={m.media_show_tab({ title: player.title })}
-          onclick={() => mediaPlayer.show()}
+          onclick={() => {
+            mediaPlayer.show();
+            onshow?.();
+          }}
         >
           <FavIcon
             image={favicons.image(player.icon)}

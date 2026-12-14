@@ -1967,6 +1967,29 @@ fn a_tab_without_a_recorded_time_starts_its_clock_when_first_seen() {
 }
 
 #[test]
+fn horizontal_tabs_restore_the_bookmark_toggle_and_reject_failed_writes() {
+    let store = Arc::new(FakeStore::default());
+    let (mut shell, _, _) = setup_with(store.clone());
+    shell.handle(Command::Bootstrap);
+    assert_eq!(shell.content_region().x, 8.0);
+    assert_eq!(shell.content_region().y, 132.0);
+
+    let _ = shell.operation_run_command("bookmark.toggleBar");
+    assert_eq!(shell.content_region().y, 96.0);
+    drop(shell);
+    let (mut restored, _, _) = setup_with(store.clone());
+    restored.handle(Command::Bootstrap);
+    assert_eq!(restored.content_region().y, 96.0);
+
+    store
+        .reject_settings
+        .store(true, std::sync::atomic::Ordering::Release);
+    let refused = restored.operation_run_command("bookmark.toggleBar");
+    assert_eq!(refused.outcome, OperationOutcome::Rejected);
+    assert_eq!(restored.content_region().y, 96.0);
+}
+
+#[test]
 fn horizontal_tabs_restore_and_only_valid_changes_move_the_page() {
     let store = Arc::new(FakeStore::default());
     store
@@ -1977,7 +2000,8 @@ fn horizontal_tabs_restore_and_only_valid_changes_move_the_page() {
     let (mut shell, _, _) = setup_with(store.clone());
     shell.handle(Command::Bootstrap);
     let top = shell.content_region().y;
-    assert_eq!(top, 52.0);
+    assert_eq!(top, 132.0);
+    assert_eq!(shell.content_region().x, 8.0);
     store
         .reject_settings
         .store(true, std::sync::atomic::Ordering::Release);
@@ -1990,7 +2014,7 @@ fn horizontal_tabs_restore_and_only_valid_changes_move_the_page() {
     store
         .reject_settings
         .store(false, std::sync::atomic::Ordering::Release);
-    for (value, expected) in [("diagonal", top), ("vertical", 8.0), ("horizontal", top)] {
+    for (value, expected) in [("diagonal", top), ("vertical", 88.0), ("horizontal", top)] {
         shell.handle(Command::SetAppSetting {
             key: "ui.tab-layout".into(),
             value: value.into(),

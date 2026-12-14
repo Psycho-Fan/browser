@@ -96,6 +96,12 @@
     transition: scale var(--motion-slow) var(--ease-spring);
   }
 
+  :global(.browser-toolbar) .install {
+    width: 28px;
+    height: 28px;
+    margin-block: 0;
+  }
+
   .install:active {
     scale: 0.94;
     transition-duration: var(--motion-instant);

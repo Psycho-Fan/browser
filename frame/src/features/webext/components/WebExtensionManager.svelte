@@ -6,7 +6,6 @@
   import { settle } from "$domain/operations";
   import Button from "$shared/ui/Button";
   import SearchField from "$shared/ui/SearchField";
-  import Select from "$shared/ui/Select";
   import { commands } from "$shared/ipc/bindings";
   import { IS_WINDOWS } from "$shared/platform";
   import EmptyState from "$shared/ui/EmptyState";
@@ -115,13 +114,11 @@
         inputProps={{ maxlength: 160 }}
         bind:value={query}
       />
-      <Select
-        label={m.webext_filter()}
-        labelHidden
-        options={filters}
-        value={filter}
-        onchange={(value) => (filter = value)}
-      />
+      <select aria-label={m.webext_filter()} bind:value={filter}>
+        {#each filters as option (option.value)}
+          <option value={option.value}>{option.label}</option>
+        {/each}
+      </select>
     </div>
 
     {#if extensions.length === 0 && !query.trim() && filter === "all"}
@@ -164,6 +161,17 @@
 </section>
 
 <style>
+  .filters select {
+    min-inline-size: 0;
+    max-inline-size: 48%;
+    block-size: 28px;
+    padding-inline: 8px;
+    border-radius: var(--radius-control-compact);
+    background-color: var(--color-fill);
+    color: var(--color-text);
+    font-size: var(--text-label);
+  }
+
   .filters {
     display: flex;
     align-items: center;

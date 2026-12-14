@@ -1,0 +1,94 @@
+name: Windows x64 installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir frame run typecheck
+      - run: pnpm --dir frame run build
+      - run: pnpm --dir frame run check:styles
+      - name: Check address models and toolbar preferences
+        run: >-
+          pnpm --dir frame run test
+          address-model.test suggestions.test toolbar.test preferences.svelte.test
+          strip-order.test sidebar-model.test bookmarks-session.svelte.test
+      - run: pnpm --dir frame exec playwright install chromium
+      - name: Check address, layout and panels in Chromium
+        run: >-
+          pnpm --dir frame run test:component
+          RailDrag.component NarrowChrome.component AddressField.component
+          DownloadsList.component WebExtensionManager.component MediaPlayer.component
+          BookmarksBar.component
+      - run: rustup toolchain install --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test --locked -p zephium-core --lib layout::tests
+      - run: cargo test --locked -p zephium-app --lib horizontal_tabs_restore
+      - run: cargo test --locked -p zephium-app --lib shell::tests::media::
+      - name: Package the production frontend and Rust release with Tauri
+        run: pnpm build --bundles nsis
+      - name: Verify the embedded frontend input and NSIS output
+        shell: pwsh
+        run: |
+          $html = Get-Content -Raw -LiteralPath frame/dist/browser.html
+          if ($html -match 'localhost:1420|/@vite/client' -or $html -notmatch 'type="module"') {
+            throw 'Unexpected production browser entry'
+          }
+          $installers = @(Get-ChildItem -Path target/release/bundle/nsis/*-setup.exe)
+          if ($installers.Count -ne 1 -or $installers[0].Length -eq 0) {
+            throw 'Expected one NSIS setup executable'
+          }
+          Get-FileHash -LiteralPath $installers[0].FullName -Algorithm SHA256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Zephium-windows-x64-nsis
+          path: target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+      - name: Smoke test release startup on the disposable hosted runner
+        if: runner.environment == 'github-hosted'
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          if (Get-NetTCPConnection -LocalPort 1420 -State Listen -ErrorAction SilentlyContinue) {
+            throw 'Unexpected development server on port 1420'
+          }
+          $exe = (Resolve-Path -LiteralPath target/release/zephium-desktop.exe).Path
+          $process = Start-Process -FilePath $exe -WorkingDirectory $env:RUNNER_TEMP -WindowStyle Hidden -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(45)
+            do {
+              Start-Sleep -Seconds 1
+              $process.Refresh()
+              if ($process.HasExited) { throw "Early exit ($($process.ExitCode))" }
+              $webview = Get-CimInstance Win32_Process -Filter "ParentProcessId = $($process.Id) AND Name = 'msedgewebview2.exe'"
+              if ($webview -and $process.Responding) { break }
+              if ((Get-Date) -ge $deadline) { throw 'No responsive WebView2 host' }
+            } while ($true)
+            if ($process.WaitForExit(5000)) { throw 'Release exited immediately after WebView2 startup' }
+          } finally {
+            if (!$process.HasExited) {
+              [void]$process.CloseMainWindow()
+              if (!$process.WaitForExit(5000)) { $process.Kill($true) }
+            }
+          }

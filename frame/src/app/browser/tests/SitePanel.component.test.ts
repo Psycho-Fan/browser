@@ -45,6 +45,7 @@ vi.mock("$domain/blocker", async (original) => ({
 vi.mock("$shared/ipc/bindings", async () => {
   const { mockBindings } = await import("$shared/testing/bindings");
   return mockBindings({
+    chromeModal: async () => {},
     tabsBootstrap: async () => {},
     pagePermissionCardHost: async () => {},
     runCommand: async () => ({ accepted: true, operation_id: null }),
@@ -188,23 +189,21 @@ test("a page at its default zoom with no decisions has just the site, blocking a
     .toBeVisible();
 });
 
-test("the panel is as wide as the field, with two groups divided and every row on one line", async () => {
+test("the panel follows its trigger inside the window, with two groups and single-line rows", async () => {
   const screen = await shell({ zoom: 125 });
   await screen.getByRole("button", { name: "Site information" }).click();
   const panel = screen.getByRole("group", { name: "Site information" });
   await expect.element(panel.getByRole("switch", { name: "Block on this site" })).toBeVisible();
   await expect.element(panel.getByRole("group", { name: "Page zoom" })).toBeVisible();
 
-  const field = screen.container
-    .querySelector<HTMLElement>(".address-field")!
-    .getBoundingClientRect();
-  // Opening scales the panel up from a hair under, so wait for it to settle.
-  await expect
-    .poll(() => Math.abs(panel.element().getBoundingClientRect().left - field.left))
-    .toBeLessThanOrEqual(1);
-  expect(Math.abs(panel.element().getBoundingClientRect().right - field.right)).toBeLessThanOrEqual(
-    1,
-  );
+  const trigger = screen.getByRole("button", { name: "Site information" }).element();
+  const bounds = () => panel.element().getBoundingClientRect();
+  const width = Math.min(352, window.innerWidth * 0.9);
+  await expect.poll(() => Math.abs(bounds().width - width)).toBeLessThanOrEqual(1);
+  const right = Math.max(width + 8, trigger.getBoundingClientRect().right);
+  expect(Math.abs(bounds().right - right)).toBeLessThanOrEqual(1);
+  expect(bounds().left).toBeGreaterThanOrEqual(7);
+  expect(bounds().bottom).toBeLessThanOrEqual(window.innerHeight);
 
   const body = panel.element().querySelector<HTMLElement>("[data-tray-body]")!;
   const line = (row: Element) => (row as HTMLElement).offsetHeight;

@@ -17,7 +17,6 @@
   import type { DownloadError, DownloadState, DownloadView } from "$shared/ipc/bindings";
   import { IS_MAC } from "$shared/platform";
   import SearchField from "$shared/ui/SearchField";
-  import Select from "$shared/ui/Select";
   import Button from "$shared/ui/Button";
   import EmptyState from "$shared/ui/EmptyState";
   import Icon from "$shared/ui/Icon";
@@ -183,13 +182,11 @@
         inputProps={{ maxlength: 160 }}
         bind:value={query}
       />
-      <Select
-        label={m.download_filter()}
-        labelHidden
-        options={filters}
-        value={filter}
-        onchange={(value) => (filter = value)}
-      />
+      <select aria-label={m.download_filter()} bind:value={filter}>
+        {#each filters as option (option.value)}
+          <option value={option.value}>{option.label}</option>
+        {/each}
+      </select>
     </div>
     {#if session.entries.length && !days.length}
       <p class="notice" role="status">{m.download_no_matches()}</p>
@@ -359,6 +356,17 @@
     align-content: start;
     gap: 2px;
     min-width: 0;
+  }
+
+  .filters select {
+    min-inline-size: 0;
+    max-inline-size: 48%;
+    block-size: 28px;
+    padding-inline: 8px;
+    border-radius: var(--radius-control-compact);
+    background-color: var(--color-fill);
+    color: var(--color-text);
+    font-size: var(--text-label);
   }
 
   .filters {

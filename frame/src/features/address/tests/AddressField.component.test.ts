@@ -11,6 +11,7 @@ import * as attention from "$session/attention.svelte";
 import AddressFieldHost from "./AddressFieldHost.svelte";
 
 const native = vi.hoisted(() => ({
+  navigate: vi.fn(async (_id: string, _value: string) => ({ accepted: true, operation_id: null })),
   defaultZoom: "100",
   page: null as string | null,
   edit: vi.fn(async () => true),
@@ -46,6 +47,7 @@ vi.mock("$shared/ipc/bindings", async () => {
       },
     ],
     tabsBootstrap: async () => {},
+    tabsNavigate: native.navigate,
     runCommand: native.run,
     launcherEdit: native.edit,
     tabsAnswerPageRequest: native.answer as never,
@@ -65,12 +67,13 @@ afterEach(() => {
   uiCommands.dispose();
   native.defaultZoom = "100";
   native.page = null;
+  native.navigate.mockClear();
   native.edit.mockClear();
   native.run.mockClear();
 });
 
 async function field(
-  props: { compact?: boolean; sidebarVisible?: boolean } = {},
+  props: { compact?: boolean; sidebarVisible?: boolean; toolbar?: boolean } = {},
   overrides: Partial<Parameters<typeof tabFixture>[0]> = {},
 ) {
   await tabs.init();
@@ -93,6 +96,19 @@ async function field(
   const input = screen.container.querySelector<HTMLInputElement>("[data-zephium-address]")!;
   return { screen, input };
 }
+
+test.each(["https://example.org/path", "two words"])(
+  "the toolbar submits %s through the active tab navigation command",
+  async (query) => {
+    const { input } = await field({ toolbar: true });
+    expect(input.value).toBe("https://www.wikipedia.org/wiki/Premium");
+    input.focus();
+    await userEvent.fill(input, query);
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => native.navigate.mock.calls.length).toBe(1);
+    expect(native.navigate).toHaveBeenCalledWith("tab-1", query);
+  },
+);
 
 test("a click on a page's address edits it here, and only the shortcut opens the launcher", async () => {
   const { screen, input } = await field();

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { addressMatches } from "../lib/suggestions";
   import { shortcutPrefix, emptyShortcutBackspace } from "$shared/lib/search-shortcuts";
   import * as attention from "$session/attention.svelte";
   import * as m from "$shared/i18n/messages";
@@ -13,7 +14,7 @@
   import { extensions } from "$domain/extensions";
   import { webext } from "$domain/webext";
   import { tabs } from "$domain/tabs";
-  import { surface } from "$domain/surface";
+  import { holdChromeModal, surface } from "$domain/surface";
   import { uiCommands as ui } from "$domain/ui-commands";
   import { commands } from "$shared/ipc/bindings";
   import Icon from "$shared/ui/Icon";
@@ -33,10 +34,12 @@
   } from "../lib/address-model";
 
   let {
+    toolbar = false,
     compact = false,
     sidebarVisible = true,
     trailing,
   }: {
+    toolbar?: boolean;
     compact?: boolean;
     sidebarVisible?: boolean;
     /** Controls that act on the page, at the far end of the field. Told which
@@ -70,7 +73,7 @@
   let failed = $state(false);
   // What hangs from the field (its tray) is as wide as the field.
   let fieldWidth = $state(0);
-  let composing = false;
+  let composing = $state(false);
   let draft = $state("");
   let activeShortcut = $derived(
     editing ? (shortcutPrefix(draft, preferences.searchShortcuts())?.shortcut ?? null) : null,
@@ -105,7 +108,7 @@
     removing = false;
   });
   $effect(() => {
-    if (compact || listedInstalled === null || !webext.isRemovalAsked(listedInstalled.id)) return;
+    if (toolbar || compact || listedInstalled === null || !webext.isRemovalAsked(listedInstalled.id)) return;
     removing = true;
     webext.settleRemovalAsk();
   });
@@ -124,7 +127,7 @@
   );
   let zoom = $derived(tabs.activeTab()?.zoom ?? null);
   let standardZoom = $derived(Number(preferences.value("zoom.default")));
-  let authoritativeValue = $derived(restingAddress(failedUrl ?? activeUrl));
+  let authoritativeValue = $derived(restingAddress(failedUrl ?? activeUrl, toolbar));
   let value = $derived(editing ? draft : authoritativeValue);
   let security = $derived(
     failedUrl === null
@@ -174,7 +177,7 @@
   $effect(() => {
     const command = ui.uiCommand();
     if (command.seq === 0 || command.id !== "url.focus" || input === undefined) return;
-    if (untrack(editInLauncher)) return;
+    if (!untrack(() => toolbar) && untrack(editInLauncher)) return;
     if (untrack(() => compact)) {
       void commands.runCommand("launcher.toggle");
       return;
@@ -205,13 +208,85 @@
     }
   });
 
+  const listId = $props.id();
+  let matches = $state.raw<ReturnType<typeof addressMatches>>([]);
+  let selected = $state(-1);
+  let changed = $state(false);
+  let resultsOpen = $state(false);
+  let editOwner = "";
+  const scope = $derived(JSON.stringify([tabs.profile()?.id, tabs.activeId(), activeUrl]));
+
+  $effect(() => {
+    if (toolbar && editing && scope !== editOwner) {
+      queueMicrotask(() => {
+        if (editing && scope !== editOwner) input?.blur();
+      });
+    }
+  });
+
+  $effect(() => {
+    matches = [];
+    selected = -1;
+    if (!toolbar || !editing || !changed || composing || pending || finding) {
+      resultsOpen = false;
+      return;
+    }
+    const profile = tabs.profile();
+    const query = draft.trim();
+    if (!profile || profile.kind === "incognito" || query.length < 2 || query.length > 128) {
+      resultsOpen = false;
+      return;
+    }
+    const history = preferences.value("search.history") === "true";
+    const owner = scope;
+    let live = true;
+    const timer = setTimeout(() => {
+      void Promise.all([
+        commands.bookmarkCall(profile.id, { kind: "search", query }).catch(() => null),
+        history
+          ? commands.historyCall(profile.id, {
+              kind: "page",
+              query,
+              range: "everything",
+              before: null,
+              limit: 12,
+            }).catch(() => null)
+          : null,
+      ]).then(([saved, visited]) => {
+        if (!live || owner !== scope || draft.trim() !== query || !editing) return;
+        matches = addressMatches(
+          saved?.kind === "results" ? saved.items : [],
+          visited?.kind === "page" ? visited.visits : [],
+        );
+        resultsOpen = matches.length > 0;
+      });
+    }, 180);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  });
+
+  $effect(() => {
+    // Keep the native stage stable between successive debounced results.
+    if (resultsOpen) return holdChromeModal();
+  });
+
+  function pick(url: string) {
+    draft = url;
+    changed = false;
+    selected = -1;
+    form.requestSubmit();
+  }
+
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (composing || pending || !value.trim()) return;
     const id = tabs.activeId();
     const profile = tabs.profile()?.id;
     const opensNewTab = activeContent !== "web";
-    const submitted = value;
+    const submitted = matches[selected]?.url ?? value;
+    const before = value;
     pending = true;
     failed = false;
     try {
@@ -227,7 +302,7 @@
         return;
       }
       if (result.outcome === "failed" || result.outcome === "rejected") failed = true;
-      else if (value === submitted) input.blur();
+      else if (value === before) input.blur();
     } catch {
       if (tabs.activeId() === id) failed = true;
     } finally {
@@ -239,14 +314,17 @@
     const target = event.currentTarget;
     if (!(target instanceof HTMLInputElement)) return;
     failed = false;
+    changed = editing && target.value !== authoritativeValue;
     draft = target.value;
   }
 
   function beginEditing() {
     // Keep the resting chrome quiet while preserving the complete location
     // when the user explicitly enters edit mode.
-    const from = textStart();
-    draft = editingAddress(failedUrl ?? activeUrl) || value;
+    const from = toolbar ? 0 : textStart();
+    editOwner = scope;
+    changed = false;
+    draft = toolbar ? authoritativeValue : editingAddress(failedUrl ?? activeUrl) || value;
     editing = true;
     flushSync();
     input.select();
@@ -254,8 +332,10 @@
   }
 
   function endEditing() {
-    const from = textStart();
+    const from = toolbar ? 0 : textStart();
     editing = false;
+    changed = false;
+    composing = false;
     flushSync();
     slide(from);
   }
@@ -282,6 +362,7 @@
   // travels half-lit and brightens as it lands. Transform only; the clip
   // around the input keeps it inside the field while it moves.
   function slide(from: number) {
+    if (toolbar) return;
     const offset = from - textStart();
     if (Math.abs(offset) < 1 || reducedMotion()) return;
     input.animate(
@@ -309,12 +390,15 @@
     };
   });
 
+  let RequestCard = $state.raw<typeof import("./PageRequestCard.svelte").default | null>(null);
   let pageRequest = $derived(tabs.activeTab()?.page_request ?? null);
+  $effect(() => {
+    if (toolbar && pageRequest && RequestCard) return holdChromeModal();
+  });
   let pageRequestSerial = $derived(tabs.activeTab()?.page_request_serial ?? 0);
 
   // What appears only on demand is fetched the first time it is wanted, not
   // at startup; a failed fetch is tried again at the next request.
-  let RequestCard = $state.raw<typeof import("./PageRequestCard.svelte").default | null>(null);
   $effect(() => {
     if (pageRequest && RequestCard === null)
       void import("./PageRequestCard.svelte").then(
@@ -332,7 +416,7 @@
   compact mode it is present and correct but unpainted, and the launcher is the
   visible way to reach it.
 -->
-<form bind:this={form} class="shrink-0" class:pb-2={!compact} onsubmit={submit} role="search">
+<form bind:this={form} class="relative shrink-0" class:pb-2={!compact && !toolbar} onsubmit={submit} role="search">
   <!--
     A refused navigation rings the field, following the shared Field
     convention. The message is announced rather than drawn: a block of text
@@ -376,6 +460,12 @@
         tabindex={finding ? -1 : undefined}
         aria-hidden={finding || undefined}
         data-zephium-address
+        data-full-address={toolbar || undefined}
+        role={toolbar ? "combobox" : undefined}
+        aria-autocomplete={toolbar ? "list" : undefined}
+        aria-controls={toolbar ? listId : undefined}
+        aria-expanded={toolbar ? matches.length > 0 : undefined}
+        aria-activedescendant={selected >= 0 ? listId + "-" + selected : undefined}
         type="text"
         aria-label={activeShortcut
           ? m.search_shortcut_label({ name: activeShortcut.name })
@@ -390,6 +480,22 @@
         oncompositionstart={() => (composing = true)}
         oncompositionend={() => (composing = false)}
         onkeydown={(event) => {
+          if (matches.length && !isComposing(event)) {
+            if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+              event.preventDefault();
+              const count = matches.length;
+              selected = event.key === "ArrowDown"
+                ? (selected + 1) % count
+                : selected <= 0 ? count - 1 : selected - 1;
+              document.getElementById(listId + "-" + selected)?.scrollIntoView({ block: "nearest" });
+              return;
+            }
+            if (event.key === "Escape") {
+              event.preventDefault();
+              changed = false;
+              return;
+            }
+          }
           if (
             event.key === "Backspace" &&
             !composing &&
@@ -410,9 +516,9 @@
         aria-describedby={failed ? "address-error" : undefined}
         onfocus={beginEditing}
         onblur={endEditing}
-        style:text-align={editing ? "start" : "center"}
-        style:direction={editing ? null : "rtl"}
-        style:padding-left={editing ? "0" : "var(--address-centering)"}
+        style:text-align={editing || toolbar ? "start" : "center"}
+        style:direction={toolbar ? "ltr" : editing ? null : "rtl"}
+        style:padding-left={editing || toolbar ? "0" : "var(--address-centering)"}
         class="min-w-0 flex-1 bg-transparent text-[13.5px] text-ellipsis text-label-secondary outline-none placeholder:text-faint focus:text-text"
       />
       {#if finding}
@@ -478,7 +584,32 @@
       {#if trailing}{@render trailing(sitePage)}{/if}
     {/if}
   </div>
-  {#if !compact && listedInstalled}
+  {#if toolbar}
+    <div
+      id={listId}
+      role="listbox"
+      aria-label={m.ui_address_and_search()}
+      class="suggestions"
+      hidden={!resultsOpen}
+      aria-busy={resultsOpen && !matches.length}
+    >
+      {#each matches as match, index (match.url)}
+        <button
+          type="button"
+          role="option"
+          id={listId + "-" + index}
+          aria-selected={selected === index}
+          tabindex="-1"
+          onmousedown={(event) => event.preventDefault()}
+          onclick={() => pick(match.url)}
+        >
+          <bdi dir="ltr">{match.url}</bdi>
+          <bdi>{match.title}</bdi>
+        </button>
+      {/each}
+    </div>
+  {/if}
+  {#if !toolbar && !compact && listedInstalled}
     {#if removing}
       <div
         class="store-remove"
@@ -506,7 +637,7 @@
         onclick={() => (removing = true)}>{m.webext_store_remove()}</Button
       >
     {/if}
-  {:else if !compact && listedId !== null}
+  {:else if !toolbar && !compact && listedId !== null}
     <Button
       variant="primary"
       size="compact"
@@ -536,12 +667,67 @@
     </p>
   {:else if pageRequest && RequestCard}
     {#key `${tabs.activeId()}:${pageRequestSerial}:${JSON.stringify(pageRequest)}`}
-      <RequestCard tab={tabs.activeId()!} serial={pageRequestSerial} request={pageRequest} />
+      <div class:request-panel={toolbar}>
+        <RequestCard tab={tabs.activeId()!} serial={pageRequestSerial} request={pageRequest} />
+      </div>
     {/key}
   {/if}
 </form>
 
 <style>
+  .suggestions {
+    position: absolute;
+    z-index: 35;
+    inset-block-start: calc(100% + 4px);
+    inset-inline: 0;
+    max-block-size: min(320px, 60vh);
+    overflow: auto;
+    border-radius: var(--radius-row);
+    padding: 4px;
+    background: var(--sidebar-card);
+    box-shadow: var(--shadow-overlay);
+  }
+
+  .suggestions button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    inline-size: 100%;
+    padding: 8px;
+    border-radius: var(--radius-row);
+    font-size: var(--text-body);
+    color: var(--color-text);
+  }
+
+  .suggestions button:hover,
+  .suggestions button[aria-selected="true"] {
+    background: var(--row-active);
+  }
+
+  .suggestions bdi {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .suggestions bdi + bdi {
+    max-inline-size: 40%;
+    color: var(--color-label-secondary);
+  }
+
+  .request-panel {
+    position: fixed;
+    z-index: 40;
+    inset-block-start: 100px;
+    inset-inline-end: 16px;
+    inline-size: min(360px, 90vw);
+    max-block-size: calc(100vh - 116px);
+    overflow: auto;
+    background: var(--sidebar-card);
+    border-radius: var(--radius-row);
+    box-shadow: var(--shadow-overlay);
+  }
+
   .store-remove {
     display: flex;
     align-items: center;

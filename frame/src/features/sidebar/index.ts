@@ -1,3 +1,4 @@
+export { default as SidebarHeader } from "./components/SidebarHeader.svelte";
 export { default as Sidebar } from "./components/Sidebar.svelte";
 export { default as SidebarSearch } from "./components/SidebarSearch.svelte";
 export { default as ModeTabs } from "./components/ModeTabs.svelte";

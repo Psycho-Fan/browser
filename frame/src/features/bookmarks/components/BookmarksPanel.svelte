@@ -25,7 +25,7 @@
   import Icon from "$shared/ui/Icon";
   import IconButton from "$shared/ui/IconButton";
   import * as m from "$shared/i18n/messages";
-  import { BookmarksSession } from "../lib/bookmarks-session.svelte";
+  import { BookmarksSession, claimBookmarkMenu } from "../lib/bookmarks-session.svelte";
   import * as compose from "../lib/compose.svelte";
   import * as reveal from "../lib/reveal.svelte";
 
@@ -46,6 +46,7 @@
   } | null>(null);
   /** The row a native menu was opened on; the menu is modal, so one at a time. */
   let menuTarget: BookmarkView | null = null;
+  let takeMenu: (() => boolean) | undefined;
   /** A link just deleted, kept long enough to put it back. */
   let deleted = $state<{
     item: { title: string; url: string; parent: string | null };
@@ -261,6 +262,7 @@
   function openMenu(event: MouseEvent, item: BookmarkView) {
     event.preventDefault();
     if (renaming !== null) return;
+    takeMenu = claimBookmarkMenu();
     menuTarget = item;
     void commands.bookmarkMenuPopup(event.clientX, event.clientY, item.url === null).catch(() => {
       menuTarget = null;
@@ -268,6 +270,7 @@
   }
 
   function runMenu(action: string) {
+    if (!takeMenu?.()) return;
     const item = menuTarget;
     menuTarget = null;
     if (!item) return;

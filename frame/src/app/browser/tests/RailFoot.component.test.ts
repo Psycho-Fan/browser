@@ -1,5 +1,5 @@
 import "$styles/global.css";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { page } from "vitest/browser";
 import { emitNativeEvent } from "$shared/testing/native-events";
@@ -17,6 +17,7 @@ vi.mock("$shared/ipc/bindings", async () => {
   const { accountFixture } = await import("$shared/testing/account");
   const id = "01J00000000000000000000001";
   return mockBindings({
+    searchShortcutDefaults: async () => [],
     pagePermissionCardHost: async () => {},
     accountGet: async () => ({ account: accountFixture(), fault: null, retry_after: null }),
     profilesGet: async () => ({
@@ -41,9 +42,13 @@ vi.mock("$shared/ipc/bindings", async () => {
     settingSet: async () => ({ accepted: true, operation_id: null }),
     sidebarResize: async () => false,
     sidebarResizeGuide: async () => true,
-    settingGet: async () => null,
+    settingGet: async (key) => (key === "ui.tab-layout" ? "vertical" : null),
     keymapEntries: async () => [],
   });
+});
+
+beforeEach(async () => {
+  await preferences.init();
 });
 
 afterEach(() => {

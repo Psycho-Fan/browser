@@ -18,6 +18,19 @@ export function observeBookmarkWrites(callback: (profile: string) => void) {
   };
 }
 
+// Only the latest native menu owns the next action, even when both the
+// bar and manager are mounted and an earlier menu was dismissed.
+let menuOwner: symbol | null = null;
+export function claimBookmarkMenu() {
+  const token = Symbol();
+  menuOwner = token;
+  return () => {
+    if (menuOwner !== token) return false;
+    menuOwner = null;
+    return true;
+  };
+}
+
 const SEARCH_DEBOUNCE_MS = 160;
 /** Native bounds a search query by its UTF-8 length (MAX_QUERY_BYTES). */
 const MAX_QUERY_BYTES = 512;

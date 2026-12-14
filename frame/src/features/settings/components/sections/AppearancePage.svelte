@@ -9,7 +9,16 @@
   import { createThemeEditor } from "../../lib/theme-editor.svelte";
   import { codeFonts, installedCodeFonts } from "../../lib/code-fonts";
   import * as m from "$shared/i18n/messages";
-  import { preferences } from "$domain/preferences";
+  import {
+    preferences,
+    toolbarActions,
+    toolbarOrder,
+    moveAction,
+    type ToolbarAction,
+  } from "$domain/preferences";
+  import { ArrowUp01Icon, ArrowDown01Icon } from "@hugeicons/core-free-icons";
+  import IconButton from "$shared/ui/IconButton";
+  import PreferenceRow from "../PreferenceRow.svelte";
   import type { Mode } from "$domain/appearance";
   import Select from "$shared/ui/Select";
   import Switch from "$shared/ui/Switch";
@@ -102,6 +111,19 @@
       .filter(({ id }) => installed.includes(id) || preferences.value("ui.code-font") === id)
       .map(({ id, family }) => ({ value: id, label: family })),
   ]);
+
+  const labels = {
+    extensions: m.webext_page_title,
+    downloads: m.menu_downloads,
+    media: m.media_player,
+    account: m.section_profiles,
+    settings: m.settings_title,
+  };
+  const order = $derived(toolbarOrder(preferences.value("ui.toolbar")));
+  const hidden = $derived(toolbarActions.filter((id) => !order.includes(id)));
+  function saveOrder(next: ToolbarAction[]) {
+    void preferences.set("ui.toolbar", next.join(",") || "none");
+  }
 </script>
 
 <SettingsGroup title={m.look_mode()}>
@@ -216,8 +238,42 @@
   <ZoomLevels />
 </SettingsGroup>
 
+<SettingsGroup title={m.toolbar_actions()}>
+  <PreferenceRow id="ui.toolbar" preference="ui.toolbar">
+    <div class="flex flex-col gap-1">
+      {#each [...order, ...hidden] as id (id)}
+        {@const index = order.indexOf(id)}
+        {@const name = labels[id]()}
+        <div class="flex items-center gap-1">
+          <span class="flex-1">{name}</span>
+          <IconButton
+            icon={ArrowUp01Icon}
+            label={m.language_move_up({ language: name })}
+            disabled={preferences.saving() || index <= 0}
+            onclick={() => saveOrder(moveAction(order, id, -1))}
+          />
+          <IconButton
+            icon={ArrowDown01Icon}
+            label={m.language_move_down({ language: name })}
+            disabled={preferences.saving() || index < 0 || index === order.length - 1}
+            onclick={() => saveOrder(moveAction(order, id, 1))}
+          />
+          <Switch
+            label={name}
+            labelHidden
+            checked={index >= 0}
+            disabled={preferences.saving()}
+            onchange={(on) => saveOrder(on ? [...order, id] : order.filter((key) => key !== id))}
+          />
+        </div>
+      {/each}
+    </div>
+  </PreferenceRow>
+</SettingsGroup>
+
 <SettingsGroup title={m.look_advanced()}>
   <PreferenceSwitch id="ui.bookmark-bar" preference="ui.bookmark-bar" />
+  <PreferenceSwitch id="ui.bookmark-icons" preference="ui.bookmark-icons" />
   <PreferenceSelect id="ui.corners" preference="ui.corners" />
   <PreferenceSelect id="appearance.density" preference="ui.density" />
   <SettingsRow

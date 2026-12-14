@@ -49,7 +49,9 @@ afterEach(() => {
   native.setEssential.mockClear();
 });
 
-async function rail() {
+async function rail(horizontal = false) {
+  await preferences.init();
+  if (!horizontal) emitNativeEvent("uiCommand", "preference.ui.tab-layout=vertical");
   await page.viewport(900, 700);
   launch.dispose();
   await surface.init();
@@ -99,6 +101,23 @@ function press(handle: HTMLElement, to: { x: number; y: number }) {
     handle.dispatchEvent(new PointerEvent("pointerup", { ...init, clientX: to.x, clientY: to.y }));
 }
 
+test("fresh profiles keep one full-width toolbar above the page across resizes", async () => {
+  await rail(true);
+  for (const width of [1200, 680, 1440]) {
+    await page.viewport(width, 720);
+    await frame();
+    expect(document.querySelector(".browser-sidebar")).toBeNull();
+    const stage = document.querySelector(".stage-column")!.getBoundingClientRect();
+    const address = document.querySelector("[data-zephium-address]")!.getBoundingClientRect();
+    const strip = document.querySelector(".strip")!.getBoundingClientRect();
+    expect(stage.left).toBe(8);
+    expect(stage.right).toBe(width - 8);
+    expect(strip.bottom).toBeLessThanOrEqual(address.top);
+    expect(address.bottom).toBeLessThanOrEqual(96);
+    expect(address.width).toBeGreaterThan(100);
+  }
+});
+
 test("the rail's tabs reorder in place", async () => {
   const { item } = await rail();
   const target = item("c").getBoundingClientRect();
@@ -123,9 +142,13 @@ test("a rail tab dropped on the kept sites is kept", async () => {
 });
 
 test("changing layout transfers each tab sentinel synchronously without duplicating kept sites", async () => {
-  await preferences.init();
   await rail();
   const assertRows = (horizontal: boolean) => {
+    expect(document.querySelectorAll(".browser-sidebar")).toHaveLength(horizontal ? 0 : 1);
+    expect(document.querySelectorAll("[data-zephium-address]")).toHaveLength(1);
+    const input = document.querySelector<HTMLInputElement>(".browser-toolbar input")!;
+    expect(input.value).toBe("https://example.com/");
+    expect(input.getBoundingClientRect().width).toBeGreaterThan(100);
     for (const id of ["a", "b", "c", "k"]) {
       const rows = document.querySelectorAll(`[data-zephium-tab-id="${id}"]`);
       expect(rows).toHaveLength(1);
@@ -134,7 +157,7 @@ test("changing layout transfers each tab sentinel synchronously without duplicat
       expect(row.querySelector("[data-zephium-tab-label]")?.textContent).toBe(tab.title);
       expect(row.getAttribute("data-zephium-tab-url")).toBe(tab.url ?? "");
       expect(row.getAttribute("data-zephium-projection-revision")).toBe(tab.projection_revision);
-      expect(row.hasAttribute("data-strip-id")).toBe(horizontal && id !== "k");
+      expect(row.hasAttribute("data-strip-id")).toBe(horizontal);
     }
   };
   assertRows(false);

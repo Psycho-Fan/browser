@@ -1149,6 +1149,10 @@ impl Shell {
                     |position| self.operation_select_tab(Some(position)),
                 ),
             "bookmark.add" => self.operation_bookmark_page(None),
+            "bookmark.toggleBar" => self.operation_set_app_setting(
+                "ui.bookmark-bar".into(),
+                (!self.tab_preferences.bookmark_bar).to_string(),
+            ),
             "page.print" => active.map_or_else(
                 || operation_result(OperationOutcome::NoOp, OperationReason::NoFocusedWindow),
                 |id| {

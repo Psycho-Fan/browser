@@ -19,7 +19,7 @@
   import { webext } from "$domain/webext";
   import { uiCommands as ui } from "$domain/ui-commands";
   import { holdWhilePopupOpen } from "$session/popup-hold";
-  import { untrack } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   import { commands } from "$shared/ipc/bindings";
   import { IS_MAC, IS_WINDOWS } from "$shared/platform";
   import { fullscreen } from "$shared/lib/fullscreen.svelte";
@@ -31,12 +31,14 @@
   let {
     compact,
     ontoggle,
+    toolbar,
     pageControls = true,
     launcher = false,
     search = true,
   }: {
+    toolbar?: Snippet;
     compact: boolean;
-    ontoggle: () => void;
+    ontoggle?: () => void;
     /** Back, forward and reload act on a page; Work shows none. */
     pageControls?: boolean;
     /** Beside a tool panel, search stands where the shape toggle would. */
@@ -48,7 +50,7 @@
   let active = $derived(tabs.activeTab());
   let headerWidth = $state(0);
   let showHome = $derived(
-    headerWidth >= 220 &&
+    headerWidth >= (toolbar ? 760 : 220) &&
       (preferences.value("tabs.home") !== "" || preferences.value("ui.tab-layout") === "horizontal"),
   );
   let pending = $state<"nav.home" | "nav.stop" | null>(null);
@@ -78,6 +80,14 @@
   // At rail width the extensions' buttons live in this menu; a popup chosen
   // there hangs from the button that opened it.
   let menuAnchor: DOMRect | null = null;
+  async function openBrowserMenu(event: MouseEvent) {
+    const button = event.currentTarget;
+    if (!(button instanceof HTMLButtonElement)) return;
+    const rect = button.getBoundingClientRect();
+    const opened = await commands.profileMenuPopup(rect.left, rect.bottom).catch(() => false);
+    if (!opened && button.isConnected) notices.show(m.browser_nav_failed());
+  }
+
   function openSidebarMenu(event: MouseEvent) {
     const target = event.currentTarget;
     if (!(target instanceof HTMLButtonElement)) return;
@@ -135,6 +145,57 @@
   });
 </script>
 
+{#snippet navigation()}
+  {#if pageControls}<div
+    class="flex items-center gap-0.5"
+    role="group"
+    aria-label={m.ui_navigation()}
+  >
+    <IconButton
+      icon={ArrowLeft02Icon}
+      label={m.ui_back()}
+      shape="rounded"
+      buttonSize={28}
+      size={16}
+      disabled={active?.can_go_back !== true}
+      onclick={tabs.backActive}
+      onmenu={(anchor) => openHistoryMenu(false, anchor)}
+    />
+    <IconButton
+      icon={ArrowRight02Icon}
+      label={m.ui_forward()}
+      shape="rounded"
+      buttonSize={28}
+      size={16}
+      disabled={active?.can_go_forward !== true}
+      onclick={tabs.forwardActive}
+      onmenu={(anchor) => openHistoryMenu(true, anchor)}
+    />
+    <IconButton
+      icon={active?.loading ? Cancel01Icon : Refresh01Icon}
+      label={active?.loading ? m.native_stop_loading() : m.ui_reload()}
+      shape="rounded"
+      buttonSize={28}
+      size={16}
+      disabled={active === undefined || pending === "nav.home"}
+      pending={pending === "nav.stop"}
+      onclick={(event) => {
+        if (active?.loading) void navigate(event, "nav.stop");
+        else tabs.reloadActive();
+      }}
+    />
+    {#if showHome}<IconButton
+        icon={Home01Icon}
+        label={m.command_nav_home()}
+        buttonSize={28}
+        size={16}
+        disabled={pending === "nav.stop"}
+        pending={pending === "nav.home"}
+        onclick={(event) => void navigate(event, "nav.home")}
+      />{/if}
+  </div>{/if}
+{/snippet}
+
 <!--
   macOS keeps AppKit's traffic lights through the overlay title bar, so the
   leading 52px of the top row belongs to the system, except in fullscreen,
@@ -142,7 +203,24 @@
   controls at the top-right edge. On Linux the controls are ours, and at rail width they move into the collapsed menu
   because three buttons cannot fit beside anything else.
 -->
-{#if compact}
+{#if toolbar}
+  <header
+    class="flex min-w-0 items-center gap-1"
+    bind:clientWidth={headerWidth}
+    aria-label={m.ui_navigation()}
+    data-tauri-drag-region
+  >
+    {@render navigation()}
+    {@render toolbar()}
+    <IconButton
+      icon={EllipsisIcon}
+      label={m.browser_menu_profile({ profile: tabs.profile()?.name ?? "Zephium" })}
+      buttonSize={28}
+      haspopup
+      onclick={(event) => void openBrowserMenu(event)}
+    />
+  </header>
+{:else if compact}
   <!--
     The rail's head: which environment you are in, then the two controls that
     act on the column. At 56px two 26px buttons are exactly what fits on one
@@ -189,57 +267,10 @@
       >{:else if launcher}<span class="ms-1.5 flex"><SidebarSearch /></span>{:else}<IconButton
         icon={SidebarLeftIcon}
         label={m.ui_compact_mode()}
-        onclick={ontoggle}
+        onclick={() => ontoggle?.()}
       />{/if}<span class="flex-1" aria-hidden="true"></span>
 
-    {#if pageControls}<div
-        class="flex items-center gap-0.5"
-        role="group"
-        aria-label={m.ui_navigation()}
-      >
-        <IconButton
-          icon={ArrowLeft02Icon}
-          label={m.ui_back()}
-          shape="rounded"
-          buttonSize={28}
-          size={16}
-          disabled={active?.can_go_back !== true}
-          onclick={tabs.backActive}
-          onmenu={(anchor) => openHistoryMenu(false, anchor)}
-        />
-        <IconButton
-          icon={ArrowRight02Icon}
-          label={m.ui_forward()}
-          shape="rounded"
-          buttonSize={28}
-          size={16}
-          disabled={active?.can_go_forward !== true}
-          onclick={tabs.forwardActive}
-          onmenu={(anchor) => openHistoryMenu(true, anchor)}
-        />
-        <IconButton
-          icon={active?.loading ? Cancel01Icon : Refresh01Icon}
-          label={active?.loading ? m.native_stop_loading() : m.ui_reload()}
-          shape="rounded"
-          buttonSize={28}
-          size={16}
-          disabled={active === undefined || pending === "nav.home"}
-          pending={pending === "nav.stop"}
-          onclick={(event) => {
-            if (active?.loading) void navigate(event, "nav.stop");
-            else tabs.reloadActive();
-          }}
-        />
-        {#if showHome}<IconButton
-            icon={Home01Icon}
-            label={m.command_nav_home()}
-            buttonSize={28}
-            size={16}
-            disabled={pending === "nav.stop"}
-            pending={pending === "nav.home"}
-            onclick={(event) => void navigate(event, "nav.home")}
-          />{/if}
-      </div>{/if}
+    {@render navigation()}
 
     {#if !IS_MAC && !IS_WINDOWS}
       <WindowControls />

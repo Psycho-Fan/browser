@@ -1,15 +1,12 @@
-/**
- * Returns the quiet, native-chrome representation of one authoritative URL.
- *
- * Rust's synchronous presentation barrier performs the same `URL.host`
- * projection before revealing page content. Keep this helper strict: an
- * invalid authoritative value should render empty instead of echoing
- * untrusted text into privileged chrome.
- */
-export function restingAddress(url: string | null | undefined): string {
+/** Keep the projection in lockstep with both native presentation checks. */
+export function restingAddress(url: string | null | undefined, full = false): string {
   if (!url) return "";
   try {
-    return new URL(url).host;
+    const parsed = new URL(url);
+    if (!full || !["http:", "https:"].includes(parsed.protocol)) return parsed.host;
+    parsed.username = "";
+    parsed.password = "";
+    return parsed.href;
   } catch {
     return "";
   }

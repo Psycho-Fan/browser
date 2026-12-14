@@ -1,5 +1,6 @@
 import "$styles/global.css";
-import { afterEach, expect, test, vi } from "vitest";
+import { preferences } from "$domain/preferences";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { page, userEvent } from "vitest/browser";
 import { flushSync } from "svelte";
@@ -21,6 +22,8 @@ vi.mock("../WorkWorkspace.svelte", async () => await import("./StageStub.svelte"
 vi.mock("$shared/ipc/bindings", async () => {
   const { mockBindings } = await import("$shared/testing/bindings");
   return mockBindings({
+    searchShortcutDefaults: async () => [],
+    settingGet: async (key) => (key === "ui.tab-layout" ? "vertical" : null),
     pagePermissionCardHost: async () => {},
     runCommand: async (id) => {
       emitNativeEvent("uiCommand", id);
@@ -31,7 +34,12 @@ vi.mock("$shared/ipc/bindings", async () => {
     sidebarSetHidden: async () => {},
   });
 });
+beforeEach(async () => {
+  await preferences.init();
+});
+
 afterEach(() => {
+  preferences.dispose();
   surface.dispose();
   tabs.dispose();
   vi.clearAllMocks();
@@ -118,7 +126,7 @@ test("Settings takes the whole column and returns to the same web tab", async ()
   const rows = tabRows();
   expect(rows[0]?.querySelector("[data-zephium-tab-label]")?.textContent).toBe(tab.title);
   expect(screen.container.querySelector<HTMLInputElement>("[data-zephium-address]")?.value).toBe(
-    "example.com",
+    tab.url,
   );
 });
 

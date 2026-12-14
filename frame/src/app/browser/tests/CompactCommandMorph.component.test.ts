@@ -1,4 +1,5 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { preferences } from "$domain/preferences";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { flushSync } from "svelte";
@@ -15,6 +16,8 @@ import Shell from "../Shell.svelte";
 vi.mock("$shared/ipc/bindings", async () => {
   const { mockBindings } = await import("$shared/testing/bindings");
   return mockBindings({
+    searchShortcutDefaults: async () => [],
+    settingGet: async (key) => (key === "ui.tab-layout" ? "vertical" : null),
     pagePermissionCardHost: async () => {},
     tabsBootstrap: async () => {},
     sidebarSetHidden: async () => {},
@@ -25,7 +28,12 @@ vi.mock("$shared/ipc/bindings", async () => {
     settingSet: async () => ({ accepted: true, operation_id: null }),
   });
 });
+beforeEach(async () => {
+  await preferences.init();
+});
+
 afterEach(() => {
+  preferences.dispose();
   sidebar.adoptMode("default");
   surface.dispose();
   tabs.dispose();

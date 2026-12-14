@@ -132,9 +132,8 @@ export function sidebarTree(
   return tree;
 }
 
-/** Exactly one presentation owner per ordinary tab. Folder children, split
- * groups and tabs with capture controls stay in the sidebar. The strip may
- * still show a shortcut to them, without a second native sentinel. */
+/** The strip presents every tab, but only root-level ordinary tabs can
+ * move via the simple sibling reorder operation. */
 export function tabPlacement(tree: SidebarTree, horizontal: boolean, split: SplitGroupView | null) {
   const stripIds = new Set<string>();
   if (!horizontal) return { stripIds, sidebarToday: tree.today };

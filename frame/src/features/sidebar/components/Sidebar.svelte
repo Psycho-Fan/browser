@@ -617,7 +617,7 @@
       compact={headerCompact}
       launcher={tool !== null && !fullColumnShown()}
       ontoggle={toggleShape}
-      pageControls={!railed}
+      pageControls={!railed && browserPage.currentPage() !== null}
       search={!railed || inWork}
     />{/if}
   <div

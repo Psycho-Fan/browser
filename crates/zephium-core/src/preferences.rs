@@ -22,6 +22,8 @@ pub const KEYS: &[&str] = &[
     "ui.newtab-trackers",
     "ui.newtab-focus",
     "ui.tab-layout",
+    "ui.tab-height",
+    "ui.toolbar",
     "onboarding",
     "ai.enabled",
     "work.enabled",
@@ -30,6 +32,7 @@ pub const KEYS: &[&str] = &[
     "ui.density",
     "ui.corners",
     "ui.bookmark-bar",
+    "ui.bookmark-icons",
     "ui.text-size",
     "ui.contrast",
     "search.history",
@@ -235,6 +238,18 @@ pub fn value_allowed(key: &str, value: &str) -> bool {
                         .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
         }
         "ui.newtab-clock-format" => matches!(value, "system" | "12h" | "24h"),
+        "ui.tab-height" => matches!(value, "28" | "32" | "36"),
+        "ui.toolbar" => {
+            let mut seen = std::collections::BTreeSet::new();
+            value == "none"
+                || (value.len() <= 64
+                    && value.split(',').all(|item| {
+                        matches!(
+                            item,
+                            "extensions" | "downloads" | "media" | "account" | "settings"
+                        ) && seen.insert(item)
+                    }))
+        }
         "ui.tab-layout" => matches!(value, "vertical" | "horizontal"),
         "ui.language" => LANGUAGES.contains(&value),
         "ui.corners" => matches!(value, "default" | "subtle" | "square"),
@@ -348,6 +363,7 @@ pub fn value_allowed(key: &str, value: &str) -> bool {
         | "time.track"
         | "performance.sleep"
         | "ui.bookmark-bar"
+        | "ui.bookmark-icons"
         | "performance.energy"
         | "updates.auto-check"
         | "privacy.smartscreen"
@@ -527,6 +543,13 @@ mod tests {
         assert!(!value_allowed("tabs.startup", "pagez"));
         assert!(value_allowed("ui.text-size", "large"));
         assert!(value_allowed("ui.tab-layout", "horizontal"));
+        assert!(value_allowed("ui.toolbar", "media,downloads"));
+        assert!(value_allowed("ui.toolbar", "none"));
+        assert!(value_allowed("ui.tab-height", "28"));
+        assert!(!value_allowed("ui.toolbar", "media,media"));
+        assert!(!value_allowed("ui.toolbar", "downloads,unknown"));
+        assert!(!value_allowed("ui.toolbar", ""));
+        assert!(!value_allowed("ui.tab-height", "28px"));
         assert!(value_allowed("onboarding", "done"));
         for key in ["ai.enabled", "work.enabled", "work.screenshots"] {
             assert!(KEYS.contains(&key));

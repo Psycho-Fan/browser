@@ -77,10 +77,10 @@ fn a_tab_is_watched_when_it_starts_making_sound_and_not_on_every_sound() {
 }
 
 #[test]
-fn the_player_shows_a_tab_playing_behind_and_hides_when_it_comes_to_front() {
+fn the_player_follows_the_same_session_in_front_and_behind() {
     let (mut shell, _engine, screen, item) = ready();
     report(&mut shell, item, Some(media("1", true)));
-    assert_eq!(player(&shell), None, "the playing tab is in front");
+    assert_eq!(player(&shell).unwrap().tab_id, item.to_string());
     let front = behind(&mut shell, &screen);
     let shown = player(&shell).expect("a player for the tab behind");
     assert_eq!(shown.tab_id, item.to_string());
@@ -88,7 +88,7 @@ fn the_player_shows_a_tab_playing_behind_and_hides_when_it_comes_to_front() {
     assert!(shown.playing && shown.can_pip && shown.can_mute && !shown.muted);
     assert_eq!(shown.duration, Some(200.0));
     shell.handle(Command::Activate(item));
-    assert_eq!(player(&shell), None);
+    assert_eq!(player(&shell).unwrap().tab_id, item.to_string());
     shell.handle(Command::Activate(front));
     assert!(player(&shell).is_some());
 }
@@ -126,6 +126,21 @@ fn closing_the_player_holds_until_the_tab_plays_something_else() {
     assert_eq!(player(&shell), None);
     report(&mut shell, item, Some(media("2", true)));
     assert!(player(&shell).is_some());
+}
+
+#[test]
+fn choosing_a_second_playing_tab_retargets_controls_and_rejects_stale_actions() {
+    let (mut shell, _, screen, first) = ready();
+    report(&mut shell, first, Some(media("1", true)));
+    let second = behind(&mut shell, &screen);
+    report(&mut shell, second, Some(media("2", true)));
+    assert_eq!(player(&shell).unwrap().tab_id, second.to_string());
+    shell.handle(Command::Activate(first));
+    assert_eq!(player(&shell).unwrap().tab_id, first.to_string());
+    let stale = shell.operation_media_player(second, MediaPlayerAction::Pause);
+    assert_eq!(stale.outcome, OperationOutcome::Rejected);
+    report(&mut shell, first, None);
+    assert_eq!(player(&shell).unwrap().tab_id, second.to_string());
 }
 
 #[test]
@@ -205,5 +220,5 @@ fn the_player_follows_its_tab_across_spaces_and_goes_to_it() {
     assert_ne!(shown.outcome, OperationOutcome::Rejected);
     let window = shell.windows.focused().unwrap();
     assert_eq!((window.space, window.active), (home, Some(item)));
-    assert_eq!(player(&shell), None);
+    assert_eq!(player(&shell).unwrap().tab_id, item.to_string());
 }

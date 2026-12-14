@@ -1,4 +1,5 @@
 import "$styles/global.css";
+import { preferences } from "$domain/preferences";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cleanup, render } from "vitest-browser-svelte";
 import { page, userEvent } from "vitest/browser";
@@ -35,7 +36,8 @@ vi.mock("$shared/ipc/bindings", async () => {
     tabsBootstrap: async () => {},
     tabsSplit: native.split,
     runCommand: native.run,
-    settingGet: async () => null,
+    searchShortcutDefaults: async () => [],
+    settingGet: async (key) => (key === "ui.tab-layout" ? "vertical" : null),
     settingSet: native.settings,
     sidebarSetHidden: native.hidden,
     sidebarSetWidth: native.width,
@@ -69,6 +71,7 @@ function project(overrides: Partial<ItemsChanged> = {}) {
 }
 
 beforeEach(async () => {
+  await preferences.init();
   await page.viewport(900, 700);
   vi.spyOn(document, "hasFocus").mockReturnValue(true);
   await surface.init();
@@ -79,6 +82,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  preferences.dispose();
   await cleanup();
   tools.close();
   sidebar.holdShown(false);
