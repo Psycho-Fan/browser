@@ -1,3 +1,4 @@
+import { SvelteSet } from "svelte/reactivity";
 import type {
   BookmarkCall,
   BookmarkCrumb,
@@ -9,7 +10,7 @@ import { commands } from "$shared/ipc/bindings";
 
 // Only a change signal crosses between the panel and the bar. Each view
 // reads the current folder from its own profile through native IPC.
-const observers = new Set<(profile: string) => void>();
+const observers = new SvelteSet<(profile: string) => void>();
 
 export function observeBookmarkWrites(callback: (profile: string) => void) {
   observers.add(callback);

@@ -30,7 +30,7 @@
     const tab = tabs.activeId();
     const profile = tabs.profile()?.id;
     pending = command;
-    let failed = false;
+    let failed: boolean;
     try {
       const { outcome } = await settle(commands.runCommand(command));
       failed = outcome === "failed" || outcome === "rejected";

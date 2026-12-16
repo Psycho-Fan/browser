@@ -8,10 +8,17 @@ test("the popup toolbar stays at the top when chrome occupies the entire window"
   const height = window.innerHeight;
   try {
     await miniViewport.viewport(960, 800);
-    const mountedPopup = await render(MiniApp);
+    native.view.mockResolvedValueOnce(vi.fn());
+    native.presentation.mockResolvedValueOnce(vi.fn());
+    native.command.mockResolvedValueOnce(vi.fn());
+    const mountedPopup = await render(MiniApp, { label: "mini-2" });
     const toolbar = () => mountedPopup.container.querySelector<HTMLElement>(".mini-toolbar");
     await expect.poll(() => toolbar()?.isConnected).toBe(true);
-    for (const [w, h] of [[960, 800], [680, 480], [1280, 720]] as const) {
+    for (const [w, h] of [
+      [960, 800],
+      [680, 480],
+      [1280, 720],
+    ] as const) {
       await miniViewport.viewport(w, h);
       const bounds = toolbar()!.getBoundingClientRect();
       expect(bounds.top).toBe(0);

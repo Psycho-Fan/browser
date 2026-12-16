@@ -124,7 +124,7 @@
         const at = new Date(ms);
         if (!Number.isFinite(at.getTime())) continue;
         grouped.push({ label: dayOf(at), entries: [entry] });
-        start = at.setHours(0, 0, 0, 0);
+        start = new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
       }
     }
     return grouped;
