@@ -280,9 +280,9 @@ fn dragging_over_a_pane_edge_previews_the_split_and_dropping_clears_it() {
 
     let win = shell.windows.focused().unwrap();
     let gap = win.metrics.gap;
-    let region = layout::compute(win.size, win.mode, win.metrics, true)
-        .content
-        .unwrap();
+    // Pointer coordinates are window-relative, including the browser's top rows.
+    let region = shell.content_region();
+    assert_eq!(region.width, win.size.width);
     let (x, y) = (region.x + 2.0, region.y + region.height / 2.0);
     shell.handle(Command::DragOver {
         point: Some((x, y)),

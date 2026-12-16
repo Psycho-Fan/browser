@@ -383,6 +383,6 @@ impl Shell {
         let Some(win) = self.windows.focused() else {
             return Rect::default();
         };
-        self.browser_layout(win, true).content.unwrap_or_default()
+    self.browser_layout(win, true).content.unwrap_or_default()
     }
 }

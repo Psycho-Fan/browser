@@ -389,9 +389,9 @@ fn topology_collapse_revokes_a_captured_divider_before_its_path_can_alias() {
     // otherwise authorize a different divider.
     let win = shell.windows.focused().unwrap();
     let tree = shell.pane_tree().unwrap();
-    let content = layout::compute(win.size, win.mode, win.metrics, true)
-        .content
-        .unwrap();
+    // Pointer coordinates are window-relative, including the browser's top rows.
+    let content = shell.content_region();
+    assert_eq!(content.width, win.size.width);
     let local = Rect::new(0.0, 0.0, content.width, content.height);
     let outer = split::divider_at_path(&tree, local, win.metrics.gap, &[]).unwrap();
     shell.handle(Command::DividerGrab {
