@@ -19,9 +19,8 @@
   let { children, available = 0 }: { children?: Snippet; available?: number } = $props();
 
   let active = $derived(tabs.activeTab());
-  let headerWidth = $state(0);
   let showHome = $derived(
-    children ? headerWidth >= 640 : available >= 220 && preferences.value("tabs.home") !== "",
+    children ? available >= 656 : available >= 220 && preferences.value("tabs.home") !== "",
   );
   let pending = $state<"nav.home" | "nav.stop" | null>(null);
 
@@ -114,7 +113,6 @@
 {#if children}
   <header
     class="flex min-w-0 items-center gap-1"
-    bind:clientWidth={headerWidth}
     aria-label={m.ui_navigation()}
     data-tauri-drag-region
   >

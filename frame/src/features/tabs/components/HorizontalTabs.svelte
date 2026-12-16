@@ -54,9 +54,14 @@
   });
   $effect(() => {
     void shape;
+    // FLIP reads row geometry. An activation only needs to reveal the active
+    // tab, since it does not change the order captured by the pre-effect.
+    untrack(() => motion.play(list));
+  });
+  $effect(() => {
+    void shape;
     const active = tabs.activeId();
     untrack(() => {
-      motion.play(list);
       if (active)
         list?.querySelector('[aria-current="page"]')?.scrollIntoView({
           block: "nearest",

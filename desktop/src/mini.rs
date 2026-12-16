@@ -713,7 +713,7 @@ pub(crate) fn mini_action(caller: WebviewWindow, action: MiniIntent) -> Operatio
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+use super::*;
 
     #[test]
     fn a_space_menu_item_names_its_window_and_space() {

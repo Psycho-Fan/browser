@@ -155,6 +155,20 @@ test("internal navigation cannot bring back the vertical tab host", async () => 
     expect(document.querySelectorAll(".browser-toolbar [data-zephium-address]")).toHaveLength(1);
     expect(document.querySelector(".strip")).toBeTruthy();
     expect(document.querySelector(".bookmark-slot")).toBeTruthy();
+    const categories = document.querySelector<HTMLElement>(".settings-categories");
+    if (route === "settings") {
+      expect(categories?.getBoundingClientRect().width).toBeGreaterThan(0);
+      expect(categories?.closest("[popover]")).toBeNull();
+      const links = categories!.querySelectorAll<HTMLButtonElement>(".settings-nav-item");
+      expect(links.length).toBeGreaterThan(1);
+      const other = [...links].find((item) => item.getAttribute("aria-current") !== "page");
+      expect(other).toBeDefined();
+      flushSync(() => other!.click());
+      expect(other!.getAttribute("aria-current")).toBe("page");
+      expect(categories!.isConnected).toBe(true);
+    } else {
+      expect(categories).toBeNull();
+    }
   }
 });
 

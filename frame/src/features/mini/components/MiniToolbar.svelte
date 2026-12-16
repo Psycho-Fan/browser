@@ -140,11 +140,17 @@
 
 <style>
   .mini-toolbar {
-    position: relative;
+    /* Windows can give the chrome WebView the full popup client area
+       before the content view attaches. Keep the controls on the top edge
+       in both a full-window host and a shorter native toolbar host. */
+    position: fixed;
+    inset-block-start: 0;
+    inset-inline: 0;
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     gap: 6px;
-    height: 100%;
+    height: min(100%, 40px);
     padding-inline: 8px;
   }
 

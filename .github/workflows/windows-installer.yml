@@ -45,6 +45,7 @@ jobs:
           DownloadsList.component WebExtensionManager.component MediaPlayer.component
           BookmarksBar.component SidebarHeader.component WindowsChrome.component
           NewTabMaterial.component PinnedExtensions.component
+          MiniApp.component MiniToolbar.component
       - run: rustup toolchain install --profile minimal
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo test --locked -p zephium-core --lib layout::tests

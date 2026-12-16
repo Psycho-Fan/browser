@@ -1,6 +1,35 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import MiniApp from "../MiniApp.svelte";
+import { page as miniViewport } from "vitest/browser";
+
+test("the popup toolbar stays at the top when chrome occupies the entire window", async () => {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  try {
+    await miniViewport.viewport(960, 800);
+    const mountedPopup = await render(MiniApp);
+    const toolbar = () => mountedPopup.container.querySelector<HTMLElement>(".mini-toolbar");
+    await expect.poll(() => toolbar()?.isConnected).toBe(true);
+    for (const [w, h] of [[960, 800], [680, 480], [1280, 720]] as const) {
+      await miniViewport.viewport(w, h);
+      const bounds = toolbar()!.getBoundingClientRect();
+      expect(bounds.top).toBe(0);
+      expect(bounds.height).toBe(40);
+      expect(bounds.width).toBeCloseTo(window.innerWidth, 0);
+      const controls = toolbar()!.querySelectorAll("button");
+      expect(controls.length).toBeGreaterThan(0);
+      for (const control of controls) {
+        const rect = control.getBoundingClientRect();
+        if (rect.height === 0) continue;
+        expect(rect.top).toBeGreaterThanOrEqual(0);
+        expect(rect.bottom).toBeLessThanOrEqual(bounds.bottom);
+      }
+    }
+  } finally {
+    await miniViewport.viewport(width, height);
+  }
+});
 
 const native = vi.hoisted(() => ({
   view: vi.fn<() => Promise<() => void>>(),

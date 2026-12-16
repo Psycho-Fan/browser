@@ -491,6 +491,14 @@ unsafe fn layout(p: *mut State) {
         && IsWindowVisible(owner).as_bool()
         && IsWindowEnabled(owner).as_bool()
         && !IsIconic(owner).as_bool();
+    // A full-width browser frame reserves the right end of its first row.
+    // Keep the native hit targets and painted buttons visible together, even
+    // after a pointer-leave or an old animation tick. Fullscreen, modal and
+    // minimized windows still follow the native suppression rules below.
+    if show && (*p).page_left.is_none() {
+        (*p).expanded = true;
+        (*p).opacity = 255;
+    }
     if !show {
         (*p).expanded = false;
         (*p).opacity = 0;

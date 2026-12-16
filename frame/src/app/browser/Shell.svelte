@@ -689,7 +689,7 @@
       bind:clientWidth={toolbarWidth}
       data-tauri-drag-region
     >
-      <BrowserNavigation>
+      <BrowserNavigation available={toolbarWidth}>
         <div class="url-slot min-w-0 flex-1">
           <AddressField toolbar>
             {#snippet trailing(page)}
@@ -723,12 +723,6 @@
           </AddressField>
         </div>
         <StoreInstallRail />
-        {#if horizontal && browserPage.currentPage() === "settings"}
-          <button type="button" class="settings-sections" popovertarget="settings-sections">
-            {m.settings_title()}
-          </button>
-          <div id="settings-sections" popover="auto"><SettingsNavigation /></div>
-        {/if}
         {#if toolbarWidth >= 680}<PinnedExtensions />{/if}
         {#each buttons as action (action)}
           {#if action === "extensions" && !incognito && toolbarWidth >= 460}
@@ -899,13 +893,23 @@
           >
             <RenderBoundary title={m.surface_render_failed()} retryLabel={m.surface_retry()}>
               {#if browserPage.currentPage() === "settings"}
-                <LazyView
-                  loader={loadSettings}
-                  loadingLabel={m.surface_loading()}
-                  failureLabel={m.surface_render_failed()}
-                  retryLabel={m.surface_retry()}
-                  >{#snippet children(View)}<View />{/snippet}</LazyView
-                >
+                {#snippet settingsContent()}
+                  <LazyView
+                    loader={loadSettings}
+                    loadingLabel={m.surface_loading()}
+                    failureLabel={m.surface_render_failed()}
+                    retryLabel={m.surface_retry()}
+                    >{#snippet children(View)}<View />{/snippet}</LazyView
+                  >
+                {/snippet}
+                {#if horizontal}
+                  <div class="settings-layout">
+                    <div class="settings-categories"><SettingsNavigation /></div>
+                    <div class="settings-content">{@render settingsContent()}</div>
+                  </div>
+                {:else}
+                  {@render settingsContent()}
+                {/if}
               {:else if browserPage.currentPage() === "extensions"}
                 <LazyView
                   loader={loadWebExtensionManager}
@@ -1103,26 +1107,26 @@
     box-shadow: var(--shadow-field-focus);
   }
 
-  #settings-sections:popover-open {
+  .settings-layout {
+    display: grid;
+    grid-template-columns: clamp(196px, 22vw, 276px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    block-size: 100%;
+  }
+
+  .settings-categories {
     display: flex;
-  }
-
-  .settings-sections {
-    color: var(--color-text);
-    font-size: var(--text-label);
-  }
-
-  #settings-sections {
-    inset: 84px 12px auto auto;
-    margin: 0;
-    padding: 8px;
-    inline-size: min(320px, 90vw);
-    block-size: min(640px, calc(100vh - 100px));
+    min-block-size: 0;
+    overflow: auto;
+    padding-block: 8px;
+    border-inline-end: 1px solid var(--color-border);
     background: var(--sidebar-card);
-    color: var(--color-text);
-    border: 0;
-    border-radius: var(--content-radius);
-    box-shadow: var(--shadow-overlay);
+  }
+
+  .settings-content {
+    min-inline-size: 0;
+    min-block-size: 0;
+    overflow: auto;
   }
 
   .toolbar-drawer {
