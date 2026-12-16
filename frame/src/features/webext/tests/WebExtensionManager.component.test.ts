@@ -62,7 +62,9 @@ test("local search filters installed extensions without loading another list", a
     data: [{ ...extension, state: "running" }],
   });
   const screen = await render(WebExtensionManager);
-  const input = screen.getByRole("searchbox", { name: "Search extensions by name, ID or description" });
+  const input = screen.getByRole("searchbox", {
+    name: "Search extensions by name, ID or description",
+  });
   await expect.element(screen.getByText("Fixture", { exact: true })).toBeVisible();
   await input.fill("no-match");
   await expect.element(screen.getByRole("status")).toHaveTextContent("No matching extensions");

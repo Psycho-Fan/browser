@@ -542,7 +542,9 @@
     <Sidebar
       >{#snippet browserBody(compact, sidebarVisible)}
         {#if compact && (inWork || besideRail)}
-          {#if !showBars && !inWork && !(toolPage && !paneled)}<AddressField {compact} /><StoreInstallRail />{/if}
+          {#if !showBars && !inWork && !(toolPage && !paneled)}<AddressField
+              {compact}
+            /><StoreInstallRail />{/if}
           {#if paneled && IS_WINDOWS}
             {#if browserPage.currentPage() === "settings"}<ModeTabs compact standalone />{/if}
             <div class="rail-search"><SidebarSearch /></div>
@@ -571,7 +573,9 @@
 
               <HidingBar />
               {#if splitting}<div class="flex shrink-0 items-center gap-1 px-3 pb-1">
-                  <p class="flex-1 text-[12px] text-accent" aria-live="polite">{m.choose_split()}</p>
+                  <p class="flex-1 text-[12px] text-accent" aria-live="polite">
+                    {m.choose_split()}
+                  </p>
                   <Button variant="ghost" bind:ref={splitCancel} onclick={() => finishSplit()}
                     >{m.action_cancel()}</Button
                   >
@@ -602,7 +606,9 @@
               name={tabs.profile()?.name ?? ""}
             />{/await}{/snippet}{#if compact && incognito}{@render player(true)}<PrivateBar
             compact
-          />{:else if compact}{@render player(true)}{#if tabs.profile()?.id && !inWork}<DownloadPulse
+          />{:else if compact}{@render player(
+            true,
+          )}{#if tabs.profile()?.id && !inWork}<DownloadPulse
               profile={tabs.profile()?.id ?? ""}
             />{/if}<PrivateReturn compact /><UpdateNotice view="glyph" onabout={openAbout} /><Dock
             compact
@@ -702,7 +708,8 @@
                   onclick={() => void addBookmark()}
                 />
               {/if}
-              <UtilityTray toolbar
+              <UtilityTray
+                toolbar
                 label={page === null
                   ? m.utilities()
                   : page.warning
@@ -791,7 +798,10 @@
   {#snippet stage()}
     {#if horizontal}
       {#if tabs.profile()?.id && !incognito}
-        <DownloadPulse profile={tabs.profile()!.id} onactivity={(active) => (downloading = active)} />
+        <DownloadPulse
+          profile={tabs.profile()!.id}
+          onactivity={(active) => (downloading = active)}
+        />
       {/if}
       <div class="strip-notice">
         <SidebarNotice />
@@ -1011,8 +1021,13 @@
     onpointerdown={(event) => {
       if (event.target !== event.currentTarget) return;
       const rect = event.currentTarget.getBoundingClientRect();
-      if (event.clientX < rect.left || event.clientX > rect.right ||
-          event.clientY < rect.top || event.clientY > rect.bottom) dismissDrawer();
+      if (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      )
+        dismissDrawer();
     }}
   >
     {#if mediaOpen}
@@ -1025,8 +1040,8 @@
               type="button"
               class="min-w-0 flex-1 truncate text-start"
               title={tab.title}
-              onclick={() => selectOutsideTree(tab.id)}
-            >{tab.title || m.untitled_tab()}</button>
+              onclick={() => selectOutsideTree(tab.id)}>{tab.title || m.untitled_tab()}</button
+            >
             {#if tab.audio?.can_mute}
               {@const muted = tab.audio.muted}
               <Button variant="ghost" onclick={() => void tabs.setMuted(tab.id, !muted)}>

@@ -3,7 +3,12 @@
   import { IS_MAC } from "$shared/platform";
   import { fullscreen } from "$shared/lib/fullscreen.svelte";
 
-  let { strip, navigation, bookmarks, children }: {
+  let {
+    strip,
+    navigation,
+    bookmarks,
+    children,
+  }: {
     strip: Snippet;
     navigation: Snippet;
     bookmarks?: Snippet | undefined;

@@ -10,7 +10,10 @@ test("local results keep bookmarks first, bound the list and reject unsafe locat
     url: index === 0 ? "https://example.com/" : "https://example.com/" + index,
     visited_at: "1",
   }));
-  const items = addressMatches(saved.map((url) => ({ ...row, url })), visits);
+  const items = addressMatches(
+    saved.map((url) => ({ ...row, url })),
+    visits,
+  );
   expect(items).toHaveLength(6);
   expect(items[0]).toEqual({ title: "Saved", url: "https://example.com/" });
   expect(items[1]?.url).toBe("https://example.com/1");

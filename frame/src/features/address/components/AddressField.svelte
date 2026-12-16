@@ -108,7 +108,13 @@
     removing = false;
   });
   $effect(() => {
-    if (toolbar || compact || listedInstalled === null || !webext.isRemovalAsked(listedInstalled.id)) return;
+    if (
+      toolbar ||
+      compact ||
+      listedInstalled === null ||
+      !webext.isRemovalAsked(listedInstalled.id)
+    )
+      return;
     removing = true;
     webext.settleRemovalAsk();
   });
@@ -244,13 +250,15 @@
       void Promise.all([
         commands.bookmarkCall(profile.id, { kind: "search", query }).catch(() => null),
         history
-          ? commands.historyCall(profile.id, {
-              kind: "page",
-              query,
-              range: "everything",
-              before: null,
-              limit: 12,
-            }).catch(() => null)
+          ? commands
+              .historyCall(profile.id, {
+                kind: "page",
+                query,
+                range: "everything",
+                before: null,
+                limit: 12,
+              })
+              .catch(() => null)
           : null,
       ]).then(([saved, visited]) => {
         if (!live || owner !== scope || draft.trim() !== query || !editing) return;
@@ -416,7 +424,13 @@
   compact mode it is present and correct but unpainted, and the launcher is the
   visible way to reach it.
 -->
-<form bind:this={form} class="relative shrink-0" class:pb-2={!compact && !toolbar} onsubmit={submit} role="search">
+<form
+  bind:this={form}
+  class="relative shrink-0"
+  class:pb-2={!compact && !toolbar}
+  onsubmit={submit}
+  role="search"
+>
   <!--
     A refused navigation rings the field, following the shared Field
     convention. The message is announced rather than drawn: a block of text
@@ -484,10 +498,15 @@
             if (event.key === "ArrowUp" || event.key === "ArrowDown") {
               event.preventDefault();
               const count = matches.length;
-              selected = event.key === "ArrowDown"
-                ? (selected + 1) % count
-                : selected <= 0 ? count - 1 : selected - 1;
-              document.getElementById(listId + "-" + selected)?.scrollIntoView({ block: "nearest" });
+              selected =
+                event.key === "ArrowDown"
+                  ? (selected + 1) % count
+                  : selected <= 0
+                    ? count - 1
+                    : selected - 1;
+              document
+                .getElementById(listId + "-" + selected)
+                ?.scrollIntoView({ block: "nearest" });
               return;
             }
             if (event.key === "Escape") {

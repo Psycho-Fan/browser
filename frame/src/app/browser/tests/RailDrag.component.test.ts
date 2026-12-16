@@ -115,7 +115,12 @@ test("fresh profiles keep one full-width toolbar above the page across resizes",
   await rail(true);
   const bounds = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
   await expect.poll(() => document.querySelector(".bookmark-slot nav")).toBeTruthy();
-  for (const [width, height] of [[1280, 720], [1920, 1080], [2560, 1440], [680, 720]] as const) {
+  for (const [width, height] of [
+    [1280, 720],
+    [1920, 1080],
+    [2560, 1440],
+    [680, 720],
+  ] as const) {
     await page.viewport(width, height);
     await frame();
     await frame();
@@ -137,11 +142,14 @@ test("fresh profiles keep one full-width toolbar above the page across resizes",
     expect(address.width).toBeGreaterThan(width / 3);
     expect(bounds(".bookmark-slot nav").height).toBeGreaterThan(0);
     expect(bounds(".browser-toolbar .utilities-trigger").width).toBeGreaterThan(0);
-    expect(getComputedStyle(document.querySelector(".browser-toolbar .utilities-trigger")!).opacity).toBe("1");
+    expect(
+      getComputedStyle(document.querySelector(".browser-toolbar .utilities-trigger")!).opacity,
+    ).toBe("1");
     if (width >= 1280) {
       const buttons = document.querySelectorAll(".browser-toolbar button");
-      expect([...buttons].filter((button) => button.getBoundingClientRect().width > 0).length)
-        .toBeGreaterThanOrEqual(12);
+      expect(
+        [...buttons].filter((button) => button.getBoundingClientRect().width > 0).length,
+      ).toBeGreaterThanOrEqual(12);
     }
   }
   flushSync(() => emitNativeEvent("uiCommand", "preference.ui.bookmark-bar=false"));
@@ -153,8 +161,9 @@ test("internal navigation cannot bring back the vertical tab host", async () => 
   await rail(true);
   for (const route of ["settings", "extensions", "return"]) {
     flushSync(() => emitNativeEvent("uiCommand", "browser." + route));
-    expect(document.querySelector(".shell")?.getAttribute("data-zephium-surface"))
-      .toBe(route === "return" ? "browse" : route);
+    expect(document.querySelector(".shell")?.getAttribute("data-zephium-surface")).toBe(
+      route === "return" ? "browse" : route,
+    );
     expect(document.querySelector(".browser-sidebar")).toBeNull();
     expect(document.querySelectorAll(".browser-toolbar [data-zephium-address]")).toHaveLength(1);
     expect(document.querySelector(".strip")).toBeTruthy();

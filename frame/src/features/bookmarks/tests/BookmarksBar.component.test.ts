@@ -24,24 +24,28 @@ afterEach(() => {
 });
 
 test("opens folders and middle-clicks a stored link in a new tab", async () => {
-  native.call.mockImplementation(async (owner: string, call: BookmarkCall): Promise<BookmarkResponse> => {
-    expect(owner).toBe("profile");
-    if (call.kind !== "list") throw new Error("unexpected write");
-    const folder = call.folder;
-    return {
-      kind: "listing",
-      folder,
-      path: folder ? [{ id: folder, title: "Folder" }] : [],
-      items: [{
-        id: folder ? "page" : "folder",
-        title: folder ? "Read me" : "Folder",
-        url: folder ? "https://example.org/" : null,
-        icon: null,
-        children: folder ? 0 : 1,
-        parent: folder,
-      }],
-    };
-  });
+  native.call.mockImplementation(
+    async (owner: string, call: BookmarkCall): Promise<BookmarkResponse> => {
+      expect(owner).toBe("profile");
+      if (call.kind !== "list") throw new Error("unexpected write");
+      const folder = call.folder;
+      return {
+        kind: "listing",
+        folder,
+        path: folder ? [{ id: folder, title: "Folder" }] : [],
+        items: [
+          {
+            id: folder ? "page" : "folder",
+            title: folder ? "Read me" : "Folder",
+            url: folder ? "https://example.org/" : null,
+            icon: null,
+            children: folder ? 0 : 1,
+            parent: folder,
+          },
+        ],
+      };
+    },
+  );
   const screen = await render(BookmarksBar, { profile: "profile", manage: vi.fn() });
   await screen.getByRole("button", { name: "Folder" }).click();
   await expect.element(screen.getByRole("dialog")).toBeVisible();
@@ -74,7 +78,9 @@ test("clipped bookmarks keep the overflow action inside the row", async () => {
   const nav = screen.container.querySelector("nav")!;
   const overflow = () => nav.querySelector<HTMLButtonElement>(".overflow-menu");
   await expect.poll(() => overflow()).toBeTruthy();
-  expect(overflow()!.getBoundingClientRect().right).toBeLessThanOrEqual(nav.getBoundingClientRect().right);
+  expect(overflow()!.getBoundingClientRect().right).toBeLessThanOrEqual(
+    nav.getBoundingClientRect().right,
+  );
   overflow()!.click();
   await expect.element(screen.getByRole("dialog")).toBeVisible();
   expect(manage).not.toHaveBeenCalled();

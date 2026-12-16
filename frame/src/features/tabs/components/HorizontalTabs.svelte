@@ -101,13 +101,7 @@
     suppressClick = true;
     const row = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-strip-id]");
     const id = row?.getAttribute("data-strip-id");
-    if (
-      !row ||
-      !id ||
-      !list?.contains(row) ||
-      !stripIds.has(id) ||
-      dragOrder !== press.shape
-    ) {
+    if (!row || !id || !list?.contains(row) || !stripIds.has(id) || dragOrder !== press.shape) {
       mark = undefined;
       return;
     }
@@ -146,9 +140,7 @@
       !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
     )
       return;
-    const buttons = [
-      ...list.querySelectorAll<HTMLButtonElement>("li:not([hidden]) button.select"),
-    ];
+    const buttons = [...list.querySelectorAll<HTMLButtonElement>("li:not([hidden]) button.select")];
     const current = buttons.findIndex((button) => button === event.currentTarget);
     if (current < 0) return;
     const rtl = getComputedStyle(list).direction === "rtl";

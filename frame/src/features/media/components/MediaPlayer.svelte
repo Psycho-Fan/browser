@@ -14,10 +14,7 @@
   import { clock, fraction } from "../lib/time";
   import { everyWhileVisible } from "$shared/lib/visible-interval";
 
-  let {
-    compact = false,
-    onshow,
-  }: { compact?: boolean; onshow?: () => void } = $props();
+  let { compact = false, onshow }: { compact?: boolean; onshow?: () => void } = $props();
 
   // The disc is 36px and its ring a 1.5px stroke along its edge.
   const RING = 17.25;

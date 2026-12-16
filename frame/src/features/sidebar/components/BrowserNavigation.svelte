@@ -60,11 +60,7 @@
 </script>
 
 {#snippet navigation()}
-  <div
-    class="flex shrink-0 items-center gap-0.5"
-    role="group"
-    aria-label={m.ui_navigation()}
-  >
+  <div class="flex shrink-0 items-center gap-0.5" role="group" aria-label={m.ui_navigation()}>
     <IconButton
       icon={ArrowLeft02Icon}
       label={m.ui_back()}

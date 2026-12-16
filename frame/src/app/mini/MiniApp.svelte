@@ -129,10 +129,10 @@
 
 <div class="mini-root">
   <RenderBoundary title={m.surface_render_failed()} retryLabel={m.surface_retry()}>
-<MiniToolbar
+    <MiniToolbar
       {tab}
       {spaces}
-  {pinned}
+      {pinned}
       frame={IS_MAC ? "lights" : "controls"}
       onAction={act}
       onSpaceMenu={spaceMenu}

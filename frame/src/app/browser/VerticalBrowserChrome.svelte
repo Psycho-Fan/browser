@@ -4,7 +4,12 @@
   import { fullscreen } from "$shared/lib/fullscreen.svelte";
   import { isHidden } from "$session/sidebar-mode.svelte";
 
-  let { sidebar, navigation, bookmarks, children }: {
+  let {
+    sidebar,
+    navigation,
+    bookmarks,
+    children,
+  }: {
     sidebar: Snippet;
     navigation?: Snippet | undefined;
     bookmarks?: Snippet | undefined;
@@ -13,7 +18,11 @@
 </script>
 
 {@render sidebar()}
-<div class="stage-column" data-browser-chrome="vertical" class:lights={IS_MAC && !fullscreen() && isHidden()}>
+<div
+  class="stage-column"
+  data-browser-chrome="vertical"
+  class:lights={IS_MAC && !fullscreen() && isHidden()}
+>
   {@render navigation?.()}
   {@render bookmarks?.()}
   {@render children()}

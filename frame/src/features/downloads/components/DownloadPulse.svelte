@@ -8,10 +8,8 @@
   import * as notices from "$session/notice.svelte";
   import * as m from "$shared/i18n/messages";
 
-  let {
-    profile,
-    onactivity,
-  }: { profile: string; onactivity?: (active: boolean) => void } = $props();
+  let { profile, onactivity }: { profile: string; onactivity?: (active: boolean) => void } =
+    $props();
   let session = $state.raw(untrack(() => new DownloadSession(profile)));
   /** Downloads already announced, by id and whether they had finished. */
   let seen: Map<string, boolean> | null = null;
@@ -31,7 +29,9 @@
     if (!session.hasSnapshot) return;
     const entries = session.entries;
     untrack(() => {
-      onactivity?.(entries.some((entry) => entry.state === "receiving" || entry.state === "pending"));
+      onactivity?.(
+        entries.some((entry) => entry.state === "receiving" || entry.state === "pending"),
+      );
       const known = seen;
       seen = new Map(entries.map((entry) => [entry.id, finished(entry)]));
       // The first snapshot is what was already there; only what follows is news.

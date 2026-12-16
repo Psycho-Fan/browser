@@ -17,7 +17,11 @@
   import * as m from "$shared/i18n/messages";
   import FavIcon from "$shared/ui/FavIcon";
   import Icon from "$shared/ui/Icon";
-  import { BookmarksSession, claimBookmarkMenu, observeBookmarkWrites } from "../lib/bookmarks-session.svelte";
+  import {
+    BookmarksSession,
+    claimBookmarkMenu,
+    observeBookmarkWrites,
+  } from "../lib/bookmarks-session.svelte";
 
   // The host keys this view by profile. A stale completion cannot navigate
   // or replace the next profile's folder.
@@ -42,9 +46,7 @@
   const menuIsCurrent = $derived(
     menu !== null && tabs.activeId() === menu.tab && tabs.profile()?.id === profile,
   );
-  const menuRows = $derived(
-    nested ? nested.items : menu ? session.items.slice(menu.first) : [],
-  );
+  const menuRows = $derived(nested ? nested.items : menu ? session.items.slice(menu.first) : []);
 
   function dismiss() {
     menu = null;
@@ -91,7 +93,8 @@
     }
     const end = getComputedStyle(dialog).direction === "rtl";
     const left = end ? current.anchor.right - dialog.offsetWidth : current.anchor.left;
-    dialog.style.left = Math.max(4, Math.min(left, window.innerWidth - dialog.offsetWidth - 4)) + "px";
+    dialog.style.left =
+      Math.max(4, Math.min(left, window.innerWidth - dialog.offsetWidth - 4)) + "px";
     dialog.style.top = current.anchor.bottom + 3 + "px";
     dialog.style.maxHeight = Math.max(60, window.innerHeight - current.anchor.bottom - 12) + "px";
     dialog.addEventListener("keydown", menuKeys);
@@ -120,11 +123,20 @@
     if (!buttons.length) return;
     event.preventDefault();
     const at = buttons.findIndex((button) => button === document.activeElement);
-    const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1
-      : event.key === "ArrowUp" ? (at <= 0 ? buttons.length - 1 : at - 1) : (at + 1) % buttons.length;
+    const next =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? buttons.length - 1
+          : event.key === "ArrowUp"
+            ? at <= 0
+              ? buttons.length - 1
+              : at - 1
+            : (at + 1) % buttons.length;
     buttons[next]?.focus();
   }
-  let dragging: { item: BookmarkView; x: number; pointer: number; rows: BookmarkView[] } | null = null;
+  let dragging: { item: BookmarkView; x: number; pointer: number; rows: BookmarkView[] } | null =
+    null;
   let slot = $state<number | null>(null);
   let suppress = false;
   let saving = false;
@@ -150,7 +162,9 @@
     if (!dragging || event.pointerId !== dragging.pointer) return;
     if (!suppress && Math.abs(event.clientX - dragging.x) < 5) return;
     suppress = true;
-    const button = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-bookmark]");
+    const button = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest("[data-bookmark]");
     slot = null;
     if (!button || session.items !== dragging.rows) return;
     const index = session.items.findIndex((row) => row.id === button.getAttribute("data-bookmark"));
@@ -166,7 +180,8 @@
   }
 
   async function write(change: () => Promise<unknown>) {
-    if (pending || session.loading || tabs.profile()?.id !== profile || lifetime.signal.aborted) return;
+    if (pending || session.loading || tabs.profile()?.id !== profile || lifetime.signal.aborted)
+      return;
     pending = true;
     saving = true;
     try {
@@ -258,7 +273,12 @@
 <nav bind:clientWidth={rowWidth} aria-label={m.bookmark_bar()} aria-busy={session.loading}>
   <div class="scroll-links" bind:this={bar}>
     <div class="links" bind:clientWidth={linkWidth}>
-      <button type="button" title={m.tool_bookmarks()} aria-label={m.tool_bookmarks()} onclick={manage}>
+      <button
+        type="button"
+        title={m.tool_bookmarks()}
+        aria-label={m.tool_bookmarks()}
+        onclick={manage}
+      >
         <Icon icon={Bookmark02Icon} size={15} />
       </button>
       {#if session.folder !== null}
@@ -305,7 +325,9 @@
                 void write(() => session.remove(item.id));
               }}
             >
-              {item.children ? m.bookmarks_delete_items({ count: item.children }) : m.bookmarks_remove()}
+              {item.children
+                ? m.bookmarks_delete_items({ count: item.children })
+                : m.bookmarks_remove()}
               <span dir="auto">{item.title}</span>
             </button>
             <button type="button" onclick={() => (removing = null)}>{m.action_cancel()}</button>
@@ -313,7 +335,8 @@
             <button
               data-bookmark={item.id}
               class:before={slot === index}
-              class:after={slot === index + 1 && index + 1 === Math.min(limit, session.items.length)}
+              class:after={slot === index + 1 &&
+                index + 1 === Math.min(limit, session.items.length)}
               onpointerdown={(event) => press(event, item)}
               onpointermove={move}
               onpointerup={release}
@@ -348,7 +371,10 @@
                   fallback={Globe02Icon}
                 />
               {/if}
-              <span class:sr-only={!!item.url && preferences.value("ui.bookmark-icons") === "true"} dir="auto">{item.title || item.url || m.bookmarks_location()}</span>
+              <span
+                class:sr-only={!!item.url && preferences.value("ui.bookmark-icons") === "true"}
+                dir="auto">{item.title || item.url || m.bookmarks_location()}</span
+              >
             </button>
           {/if}
         {/each}
@@ -379,19 +405,27 @@
     onpointerdown={(event) => {
       if (event.target !== event.currentTarget) return;
       const rect = event.currentTarget.getBoundingClientRect();
-      if (event.clientX < rect.left || event.clientX > rect.right ||
-          event.clientY < rect.top || event.clientY > rect.bottom) dismiss();
+      if (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      )
+        dismiss();
     }}
   >
     {#if nested && !nested.loading && nested.folder !== menu.folder}
-      <button type="button" onclick={() => {
-        const parent = nested?.path.at(-2)?.id;
-        if (parent) void nested?.open(parent);
-        else {
-          nested?.stop();
-          nested = null;
-        }
-      }}>
+      <button
+        type="button"
+        onclick={() => {
+          const parent = nested?.path.at(-2)?.id;
+          if (parent) void nested?.open(parent);
+          else {
+            nested?.stop();
+            nested = null;
+          }
+        }}
+      >
         <Icon icon={ArrowLeft01Icon} size={15} />
         {m.bookmarks_back()}
       </button>
@@ -416,7 +450,13 @@
             <Icon icon={Folder01Icon} size={16} />
           {:else}
             {@const mark = favicons.mark(item.icon, item.url)}
-            <FavIcon image={mark?.image ?? null} tone={mark?.tone} size={16} lit fallback={Globe02Icon} />
+            <FavIcon
+              image={mark?.image ?? null}
+              tone={mark?.tone}
+              size={16}
+              lit
+              fallback={Globe02Icon}
+            />
           {/if}
           <span dir="auto">{item.title || item.url || m.bookmarks_location()}</span>
           {#if item.url === null}<b aria-hidden="true">›</b>{/if}
@@ -425,7 +465,14 @@
         <p>{m.bookmarks_folder_empty()}</p>
       {/each}
     {/if}
-    <button class="manage" type="button" onclick={() => { dismiss(); manage(); }}>
+    <button
+      class="manage"
+      type="button"
+      onclick={() => {
+        dismiss();
+        manage();
+      }}
+    >
       <Icon icon={Bookmark02Icon} size={15} />
       {m.tool_bookmarks()}
     </button>

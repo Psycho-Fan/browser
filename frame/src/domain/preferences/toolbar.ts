@@ -3,9 +3,9 @@ export type ToolbarAction = (typeof toolbarActions)[number];
 
 export function toolbarOrder(value: string): ToolbarAction[] {
   if (value === "none") return [];
-  const order = value.split(",").filter((id): id is ToolbarAction =>
-    toolbarActions.some((known) => known === id),
-  );
+  const order = value
+    .split(",")
+    .filter((id): id is ToolbarAction => toolbarActions.some((known) => known === id));
   return [...new Set(order)];
 }
 

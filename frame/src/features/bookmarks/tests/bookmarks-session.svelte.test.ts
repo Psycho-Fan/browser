@@ -272,10 +272,13 @@ describe("bookmarks session", () => {
 });
 
 it("coalesces panel writes while the bar is opening a folder", async () => {
-  const { BookmarksSession, observeBookmarkWrites } = await import("../lib/bookmarks-session.svelte");
+  const { BookmarksSession, observeBookmarkWrites } =
+    await import("../lib/bookmarks-session.svelte");
   const bar = new BookmarksSession("owner");
   let finish!: (value: BookmarkResponse) => void;
-  native.call.mockImplementationOnce(() => new Promise<BookmarkResponse>((done) => (finish = done)));
+  native.call.mockImplementationOnce(
+    () => new Promise<BookmarkResponse>((done) => (finish = done)),
+  );
   const opening = bar.open("folder");
   const stop = observeBookmarkWrites((owner) => {
     if (owner === bar.profile) bar.invalidate();
@@ -293,7 +296,10 @@ it("coalesces panel writes while the bar is opening a folder", async () => {
     native.call.mockClear();
     finish(listing("folder", []));
     await opening;
-    expect(native.call).toHaveBeenCalledExactlyOnceWith("owner", { kind: "list", folder: "folder" });
+    expect(native.call).toHaveBeenCalledExactlyOnceWith("owner", {
+      kind: "list",
+      folder: "folder",
+    });
     expect(bar.items[0]?.title).toBe("Changed");
   } finally {
     stop();
