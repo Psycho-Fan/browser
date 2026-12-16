@@ -4524,11 +4524,6 @@ fn execute_tab_menu_action(
         return rejected_operation();
     };
     let tab_action = |action| Command::TabAction { id, action };
-    let keep = |essential| Command::SetTabEssential {
-        id,
-        essential,
-        before: None,
-    };
     match action {
         "reload" => dispatch_operation(app, &shell, Command::Reload(id)),
         "close" => dispatch_operation(app, &shell, Command::Close(id)),
@@ -4536,7 +4531,7 @@ fn execute_tab_menu_action(
         "bookmark" => dispatch_operation(app, &shell, tab_action(TabAction::Bookmark)),
         "closeOthers" => dispatch_operation(app, &shell, tab_action(TabAction::CloseOthers)),
         "closeBelow" => dispatch_operation(app, &shell, tab_action(TabAction::CloseBelow)),
-        "keep" => dispatch_operation(app, &shell, keep(true)),
+        "keep" => dispatch_operation(app, &shell, tab_action(TabAction::Pin)),
         "stopCapture" => match capture {
             Some(navigation) => dispatch_operation(
                 app,
@@ -4556,7 +4551,15 @@ fn execute_tab_menu_action(
                 muted: action == "mute",
             },
         ),
-        "unkeep" => dispatch_operation(app, &shell, keep(false)),
+        "unkeep" => dispatch_operation(
+            app,
+            &shell,
+            Command::SetTabEssential {
+                id,
+                essential: false,
+                before: None,
+            },
+        ),
         "split" => dispatch_operation(
             app,
             &shell,
@@ -6965,9 +6968,9 @@ fn build_tab_menu(
     )?;
     let first = PredefinedMenuItem::separator(handle)?;
     let keep = if context.essential {
-        item(5, "Remove from Essentials", true)?
+        item(5, "Unpin Tab", true)?
     } else {
-        item(4, "Add to Essentials", context.page)?
+        item(4, "Pin Tab", context.page)?
     };
     let split = item(6, "Open in Split View", context.can_split)?;
     let mute = if !zephium_engine::page_mute_supported() {

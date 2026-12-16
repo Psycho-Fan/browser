@@ -21,6 +21,39 @@ fn first_run_profile_is_persisted_before_profile_scoped_management_is_exposed() 
 }
 
 #[test]
+fn horizontal_tabs_restore_manual_pins_until_explicitly_unpinned() {
+    let store = Arc::new(FakeStore::default());
+    let (mut shell, _, screen) = setup_with(store.clone());
+    shell.handle(Command::Bootstrap);
+    shell.tab_preferences.horizontal_tabs = true;
+    let id = active_id(&screen);
+    navigate_and_commit(&mut shell, id, "pinned.example");
+    let pinned = Placement::Space {
+        space: shell.windows.focused().unwrap().space,
+        section: SpaceSection::Pinned,
+    };
+    shell.handle(Command::TabAction {
+        id,
+        action: TabAction::Pin,
+    });
+    assert_eq!(shell.items.roots(pinned), &[id]);
+
+    let (mut restarted, _, _) = setup_with(store.clone());
+    restarted.handle(Command::Bootstrap);
+    assert_eq!(restarted.items.roots(pinned), &[id]);
+    restarted.handle(Command::SetTabEssential {
+        id,
+        essential: false,
+        before: None,
+    });
+
+    let (mut again, _, _) = setup_with(store);
+    again.handle(Command::Bootstrap);
+    assert!(again.items.roots(pinned).is_empty());
+    assert!(again.items.tab(id).is_some());
+}
+
+#[test]
 fn default_startup_opens_a_new_tab_without_losing_or_loading_restored_pages() {
     let store = Arc::new(FakeStore::default());
     let (mut shell, _, screen) = setup_with(store.clone());

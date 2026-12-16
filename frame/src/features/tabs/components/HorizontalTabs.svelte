@@ -16,7 +16,7 @@
   import FavIcon from "$shared/ui/FavIcon";
   import Icon from "$shared/ui/Icon";
   import { closeOnMiddleClick } from "../lib/middle-click";
-  import type { SidebarTree } from "../lib/sidebar-model";
+  import type { SidebarTabEntry, SidebarTree } from "../lib/sidebar-model";
   import { stripInsertion } from "../lib/strip-order";
   import { tabFallbackIcon } from "../lib/tab-icon";
 
@@ -32,12 +32,25 @@
   const entries = $derived(
     [...tree.favorites, ...tree.pinned, ...tree.today].filter((entry) => entry.kind === "tab"),
   );
+  // Keep the native presentation marker for dormant Essentials, but reserve
+  // strip space only for manually pinned tabs and open pages.
+  function dormant(entry: SidebarTabEntry) {
+    const { tab, node } = entry;
+    return (
+      node.section === "favorites" &&
+      tab.id !== tabs.activeId() &&
+      !tab.loading &&
+      !tab.capture &&
+      !tab.audio &&
+      tab.zoom == null
+    );
+  }
   const height = $derived(preferences.value("ui.tab-height"));
   const preferredWidth = $derived(
-    entries.reduce(
-      (sum, entry) => sum + (entry.node.section === "today" || entry.tab.capture ? 228 : 36),
-      0,
-    ),
+    entries.reduce((sum, entry) => {
+      if (dormant(entry)) return sum;
+      return sum + (entry.node.section === "today" || entry.tab.capture ? 228 : 36);
+    }, 0),
   );
   const movable = $derived([...stripIds]);
   const shape = $derived(JSON.stringify(entries.map((entry) => entry.tab.id)));
@@ -133,7 +146,9 @@
       !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
     )
       return;
-    const buttons = [...list.querySelectorAll<HTMLButtonElement>("button.select")];
+    const buttons = [
+      ...list.querySelectorAll<HTMLButtonElement>("li:not([hidden]) button.select"),
+    ];
     const current = buttons.findIndex((button) => button === event.currentTarget);
     if (current < 0) return;
     const rtl = getComputedStyle(list).direction === "rtl";
@@ -183,6 +198,7 @@
       {@const kept = entry.node.section !== "today"}
       {@const title = tab.title || m.untitled_tab()}
       <li
+        hidden={dormant(entry)}
         data-strip-id={tab.id}
         data-plate
         data-zephium-tab-id={tab.id}
@@ -281,6 +297,10 @@
     display: flex;
     align-items: center;
     min-inline-size: 0;
+  }
+
+  li[hidden] {
+    display: none;
   }
 
   .strip {

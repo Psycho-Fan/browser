@@ -224,6 +224,8 @@ pub enum WorkPaneTarget {
 /// rest of the browser.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TabAction {
+    /// Pins a site in the current layout's persistent tab section.
+    Pin,
     /// Opens the same page in a new tab right after it.
     Duplicate,
     Bookmark,

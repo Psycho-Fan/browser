@@ -63,9 +63,9 @@ async function rail(horizontal = false) {
   launch.dispose();
   await surface.init();
   await tabs.init();
-  const kept = [tabFixture({ id: "k", title: "Kept" })];
+  const kept = [tabFixture({ id: "k", title: "Kept", zoom: null })];
   const open = ["a", "b", "c"].map((id) => tabFixture({ id, title: `Tab ${id}` }));
-  const node = (id: string, section: "favorites" | "today"): SidebarNodeView => ({
+  const node = (id: string, section: "favorites" | "pinned" | "today"): SidebarNodeView => ({
     id,
     parent_id: null,
     section,
@@ -76,7 +76,10 @@ async function rail(horizontal = false) {
     profile: horizontal ? { id: "p", name: "Personal", kind: "default" } : null,
     spaces: [],
     active_space_id: null,
-    nodes: [node("k", "favorites"), ...open.map((tab) => node(tab.id, "today"))],
+    nodes: [
+      node("k", horizontal ? "pinned" : "favorites"),
+      ...open.map((tab) => node(tab.id, "today")),
+    ],
     tabs: [...kept, ...open],
     active: "a",
     split_group: null,
@@ -117,6 +120,7 @@ test("fresh profiles keep one full-width toolbar above the page across resizes",
     await frame();
     await frame();
     expect(document.querySelector(".browser-sidebar")).toBeNull();
+    expect(bounds('[data-strip-id="k"]').width).toBeGreaterThan(0);
     const stage = bounds(".stage-column");
     expect([stage.x, stage.y, stage.width, stage.height]).toEqual([0, 0, width, height]);
     for (const [selector, y, h] of [
@@ -217,6 +221,8 @@ test("changing layout transfers each tab sentinel synchronously without duplicat
   assertRows(false);
   flushSync(() => emitNativeEvent("uiCommand", "preference.ui.tab-layout=horizontal"));
   assertRows(true);
+  const dormant = document.querySelector<HTMLElement>('[data-strip-id="k"]')!;
+  expect(dormant.getBoundingClientRect().width).toBe(0);
   const first = document.querySelector<HTMLButtonElement>('[data-strip-id="a"] .select')!;
   const last = document.querySelector<HTMLButtonElement>('[data-strip-id="c"] .select')!;
   first.focus();

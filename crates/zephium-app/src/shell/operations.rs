@@ -138,21 +138,25 @@ impl Shell {
         essential: bool,
         before: Option<ItemId>,
     ) -> OperationDisposition {
+        self.move_tab_to_section(id, (!essential).then_some(SpaceSection::Today), before)
+    }
+
+    fn move_tab_to_section(
+        &mut self,
+        id: ItemId,
+        section: Option<SpaceSection>,
+        before: Option<ItemId>,
+    ) -> OperationDisposition {
         if !self.item_in_focused_scope(id) {
             return operation_result(OperationOutcome::Rejected, OperationReason::InvalidScope);
         }
         let Some(window) = self.windows.focused() else {
             return operation_result(OperationOutcome::Rejected, OperationReason::NoFocusedWindow);
         };
-        let placement = if essential {
-            Placement::Favorites {
-                space: window.space,
-            }
-        } else {
-            Placement::Space {
-                space: window.space,
-                section: SpaceSection::Today,
-            }
+        let space = window.space;
+        let placement = match section {
+            Some(section) => Placement::Space { space, section },
+            None => Placement::Favorites { space },
         };
         if before.is_some_and(|before| !self.item_in_focused_scope(before)) {
             return operation_result(OperationOutcome::Rejected, OperationReason::InvalidScope);
@@ -172,6 +176,13 @@ impl Shell {
             return operation_result(OperationOutcome::Rejected, OperationReason::InvalidScope);
         }
         match action {
+            TabAction::Pin => {
+                let section = self
+                    .tab_preferences
+                    .horizontal_tabs
+                    .then_some(SpaceSection::Pinned);
+                self.move_tab_to_section(id, section, None)
+            }
             TabAction::Duplicate => self.operation_duplicate(id),
             TabAction::Bookmark => self.operation_bookmark_page(Some(id)),
             TabAction::CloseOthers => self.operation_close_around(id, false),

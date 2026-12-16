@@ -188,7 +188,9 @@ function tabMenuContext(id: string, mediaOnly = false): TabMenuContext {
   return {
     page: (tab?.content ?? "web") === "web" && (tab?.url ?? null) !== null,
     can_split: canSplitWith(id),
-    essential: state.nodes.some((node) => tabOf(node) === id && node.section === "favorites"),
+    essential: state.nodes.some(
+      (node) => tabOf(node) === id && (node.section === "favorites" || node.section === "pinned"),
+    ),
     others: open.some((candidate) => candidate !== id),
     below: at >= 0 && at < open.length - 1,
     muted: tab?.audio?.muted ?? false,
