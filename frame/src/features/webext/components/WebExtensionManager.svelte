@@ -241,8 +241,7 @@
     color: var(--color-muted);
   }
 
-  .heading:first-child,
-  .failure + .heading {
+  .heading:first-child {
     margin-block-start: 4px;
   }
 

@@ -55,8 +55,8 @@ jobs:
           cargo test --locked -p zephium-app --lib -- --exact
           shell::tests::tabs::dragging_over_a_pane_edge_previews_the_split_and_dropping_clears_it
           shell::tests::window_layout::topology_collapse_revokes_a_captured_divider_before_its_path_can_alias
-      - run: cargo test --locked -p zephium-app --lib shell::tests::sidebar_card::
-      - run: cargo test --locked -p zephium-app --lib shell::tests::media::
+      - run: 'cargo test --locked -p zephium-app --lib shell::tests::sidebar_card::'
+      - run: 'cargo test --locked -p zephium-app --lib shell::tests::media::'
       - name: Package the production frontend and Rust release with Tauri
         run: pnpm build --bundles nsis
       - name: Verify the embedded frontend input and NSIS output
