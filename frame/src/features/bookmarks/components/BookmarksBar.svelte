@@ -453,21 +453,6 @@
     background: transparent;
   }
 
-  dialog button {
-    inline-size: 100%;
-    block-size: 31px;
-    gap: 10px;
-    text-align: start;
-    content-visibility: auto;
-    contain-intrinsic-block-size: 31px;
-  }
-
-  dialog span {
-    flex: 1;
-    max-inline-size: none;
-    white-space: nowrap;
-  }
-
   dialog b:dir(rtl) {
     transform: scaleX(-1);
   }
@@ -522,12 +507,6 @@
     gap: 2px;
   }
 
-  .links button {
-    border-radius: var(--radius-capsule);
-    block-size: 26px;
-    padding-inline: 8px;
-  }
-
   .overflow-menu {
     margin-inline-start: auto;
   }
@@ -541,6 +520,21 @@
     background: transparent;
     color: inherit;
     transition: background-color var(--motion-fast) var(--ease-out);
+  }
+
+  dialog button {
+    inline-size: 100%;
+    block-size: 31px;
+    gap: 10px;
+    text-align: start;
+    content-visibility: auto;
+    contain-intrinsic-block-size: 31px;
+  }
+
+  .links button {
+    border-radius: var(--radius-capsule);
+    block-size: 26px;
+    padding-inline: 8px;
   }
 
   .before {
@@ -559,6 +553,12 @@
     max-inline-size: 160px;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  dialog span {
+    flex: 1;
+    max-inline-size: none;
+    white-space: nowrap;
   }
 
   [role="alert"] {

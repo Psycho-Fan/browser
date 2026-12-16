@@ -33,6 +33,7 @@
   /* Keep these logical tracks aligned with TopBars::compute. No outer gutter. */
   .top-rows {
     --toolbar-surface: color-mix(in srgb, var(--color-chrome) 93%, var(--color-text));
+
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 40px 44px;

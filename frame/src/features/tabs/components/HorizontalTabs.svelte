@@ -329,6 +329,18 @@
     min-inline-size: 32px;
   }
 
+  .add {
+    flex: 0 0 32px;
+    block-size: 32px;
+  }
+
+  .close {
+    flex: 0 0 22px;
+    block-size: 22px;
+    margin-inline-end: 4px;
+    transition: opacity var(--motion-fast) var(--ease-out);
+  }
+
   li:hover,
   .add:hover,
   .close:hover {
@@ -398,18 +410,6 @@
     white-space: nowrap;
     text-overflow: ellipsis;
     font-size: var(--text-body);
-  }
-
-  .add {
-    flex: 0 0 32px;
-    block-size: 32px;
-  }
-
-  .close {
-    flex: 0 0 22px;
-    block-size: 22px;
-    margin-inline-end: 4px;
-    transition: opacity var(--motion-fast) var(--ease-out);
   }
 
   li:not(:hover, :focus-within, .active) .close:not(.always) {

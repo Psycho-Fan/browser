@@ -119,7 +119,13 @@ jobs:
       - run: node --test scripts/ci/audit-dependencies.test.mjs
       - run: node scripts/ci/audit-dependencies.mjs
       - name: Typecheck, lint and unit tests
+        id: frontend-check
         run: pnpm --dir frame run check
+      - name: Show formatting differences after a failed frontend check
+        if: failure() && steps.frontend-check.outcome == 'failure'
+        run: |
+          pnpm --dir frame run format
+          git diff -- frame/src
       - name: Windows semantic input guards
         run: node scripts/test-semantic-cdp-action.mjs
       - run: pnpm --dir frame run build
